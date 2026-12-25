@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import WebKit
 import XCTest
@@ -139,6 +140,24 @@ final class BrowserTests: XCTestCase {
             Player.shared.controller?.dismiss(animated: false)
             Player.shared.stop()
             try await Task.sleep(for: .milliseconds(700))
+        }
+
+        // Speichern: aus Einzelteilen zusammengesetzt und als fertige Datei. iOS muss beide Dateien selbst lesen können.
+        let stream = try XCTUnwrap(tab.videos.first { $0.url.hasSuffix("/master.m3u8") })
+        for video in [stream, Video(url: "http://127.0.0.1:\(server.port)/film.mp4", type: "file", size: 0, drm: false, frame: "http://127.0.0.1:\(server.port)/rahmen", info: nil)] {
+            browser.downloads.save(video, title: "Mein: Film?", height: 180, agent: await tab.agent())
+            try await wait("Video gespeichert \(video.type)", seconds: 25) { self.browser.downloads.items.first?.state != .running }
+            let item = try XCTUnwrap(browser.downloads.items.first)
+            XCTAssertNil(item.failure)
+            XCTAssertEqual(item.progress, 1)
+            let file = try XCTUnwrap(item.file)
+            XCTAssertEqual(file.lastPathComponent, "Mein Film.mp4")
+            let asset = AVURLAsset(url: file)
+            let (duration, tracks, plays) = try await asset.load(.duration, .tracks, .isPlayable)
+            XCTAssertEqual(duration.seconds, 5, accuracy: 0.3)
+            XCTAssertEqual(Set(tracks.map(\.mediaType)), [.video, .audio])
+            XCTAssertTrue(plays)
+            try FileManager.default.removeItem(at: file)
         }
 
         // Normale Navigation, Zurück und Download

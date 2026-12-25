@@ -4,7 +4,7 @@ import WebKit
 /// Lädt Manifeste mit denselben Kopfzeilen und Cookies, die auch die Seite verwendet.
 @MainActor
 enum MediaFetcher {
-    private static let session: URLSession = {
+    static let session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 12
         return URLSession(configuration: c)
@@ -20,13 +20,22 @@ enum MediaFetcher {
 
     static func cookies() async -> [HTTPCookie] { await WKWebsiteDataStore.default().httpCookieStore.allCookies() }
 
-    static func manifest(_ url: URL, headers: [String: String], agent: String) async -> (body: String, address: String, mime: String)? {
+    static func request(_ url: URL, headers: [String: String], agent: String) async -> URLRequest {
         // Der eigene Cookie-Speicher der Sitzung achtet selbst auf die passende Domain, auch bei Weiterleitungen.
         for cookie in await cookies() { session.configuration.httpCookieStorage?.setCookie(cookie) }
         var request = URLRequest(url: url)
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         if !agent.isEmpty { request.setValue(agent, forHTTPHeaderField: "User-Agent") }
-        guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse, http.statusCode == 200, data.count < 1 << 20,
+        return request
+    }
+
+    static func load(_ url: URL, headers: [String: String], agent: String) async -> (Data, HTTPURLResponse)? {
+        guard let (data, response) = try? await session.data(for: request(url, headers: headers, agent: agent)), let http = response as? HTTPURLResponse else { return nil }
+        return (data, http)
+    }
+
+    static func manifest(_ url: URL, headers: [String: String], agent: String) async -> (body: String, address: String, mime: String)? {
+        guard let (data, http) = await load(url, headers: headers, agent: agent), http.statusCode == 200, data.count < 1 << 20,
               let body = String(data: data, encoding: .utf8) else { return nil }
         return (body, http.url?.absoluteString ?? url.absoluteString, http.mimeType ?? "")
     }

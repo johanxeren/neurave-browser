@@ -164,7 +164,7 @@ struct DownloadsView: View {
                         switch item.state {
                         case .running: ProgressView(value: item.progress).tint(.brand)
                         case .done: Text("Fertig").font(.footnote).foregroundStyle(Color.muted)
-                        case .failed: Text("Fehlgeschlagen").font(.footnote).foregroundStyle(Color.muted)
+                        case .failed: Text(item.failure ?? "Fehlgeschlagen").font(.footnote).foregroundStyle(Color.muted)
                         }
                     }
                     if item.state == .done, let file = item.file { ShareLink(item: file) { Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44) }.accessibilityLabel("\(item.name) teilen") }

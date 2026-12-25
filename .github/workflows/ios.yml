@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ios/**', 'shared/**', 'engine/blocklist.mjs', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'shared/**', 'engine/blocklist.mjs', 'engine/save*.js', '.github/workflows/ios.yml']
 concurrency:
   group: ios
   cancel-in-progress: true
@@ -19,7 +19,8 @@ jobs:
         with: { node-version: 22 }
       - name: Filter und Projekt erzeugen
         run: |
-          node engine/blocklist.mjs
+          npm ci --no-audit --no-fund
+          npm run build:ios
           HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
           cd ios && xcodegen generate --quiet
           xcodebuild -version

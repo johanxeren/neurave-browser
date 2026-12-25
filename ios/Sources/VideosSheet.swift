@@ -52,13 +52,18 @@ struct VideoRow: View {
                     PillButton(title: "Abspielen", symbol: "play.fill", primary: isFirst) {
                         Task { await Player.shared.play(video, height: height, in: tab) { browser.notify("Dieses Video lässt sich nur auf der Seite abspielen.") } }
                     }
-                    if video.heights.count > 1 {
-                        Menu {
-                            Picker("Qualität", selection: $height) {
-                                Text("Automatisch").tag(Int?.none)
-                                ForEach(video.heights, id: \.self) { Text(verbatim: "\($0)p").tag(Int?.some($0)) }
-                            }
-                        } label: { PillLabel(title: height.map { "\($0)p" } ?? "Auto", symbol: "slider.horizontal.3") }
+                }
+                if video.isPlayable || video.isSavable, video.heights.count > 1 {
+                    Menu {
+                        Picker("Qualität", selection: $height) {
+                            Text("Automatisch").tag(Int?.none)
+                            ForEach(video.heights, id: \.self) { Text(verbatim: "\($0)p").tag(Int?.some($0)) }
+                        }
+                    } label: { PillLabel(title: height.map { "\($0)p" } ?? "Auto", symbol: "slider.horizontal.3") }
+                }
+                if video.isSavable {
+                    SaveButton(progress: browser.downloads.running(video)?.progress, hasTitle: !video.isPlayable) {
+                        Task { browser.downloads.save(video, title: name, height: height, agent: await tab.agent()) }
                     }
                 }
                 Button {
@@ -81,9 +86,40 @@ struct VideoRow: View {
             }
             .padding(.top, 9)
             if !video.isPlayable, !video.drm {
-                Text("Dieses Format spielt iOS nur auf der Seite ab.").font(.footnote).foregroundStyle(Color.muted).padding(.top, 4)
+                Text(video.type == "dash" ? "iOS spielt dieses Format nur auf der Seite ab. Gespeichert wird es als MP4." : "iOS spielt dieses Format nur auf der Seite ab.").font(.footnote).foregroundStyle(Color.muted).padding(.top, 4)
             }
         }
         .padding(.vertical, 17)
+    }
+}
+
+/// Pfeil nach unten, beim Speichern ein Ring mit dem Fortschritt.
+struct SaveButton: View {
+    var progress: Double?
+    var hasTitle: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                ZStack {
+                    if let progress {
+                        Circle().stroke(Color.line, lineWidth: 2.5)
+                        Circle().trim(from: 0, to: max(0.03, progress)).stroke(Color.brand, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    } else {
+                        Image(systemName: "arrow.down.to.line").foregroundStyle(Color.ink).transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .frame(width: 18, height: 18)
+                if hasTitle { Text("Speichern").font(.subheadline).foregroundStyle(Color.ink) }
+            }
+            .padding(.horizontal, 15)
+            .frame(minHeight: 44)
+            .background(Color.raised, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .animation(.smoothMove, value: progress)
+        }
+        .buttonStyle(Press(scale: 0.96))
+        .disabled(progress != nil)
+        .accessibilityLabel(progress.map { "Wird gespeichert, \(Int($0 * 100)) Prozent" } ?? "Video speichern")
     }
 }

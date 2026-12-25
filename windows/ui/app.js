@@ -357,7 +357,7 @@ const PANELS = {
       el('div', { className: 'name' }, nameOf(video, index)),
       el('div', { className: 'facts' }, videoFacts(video), ' · ', hostOf(video.url)),
       el('div', { className: 'actions' },
-        !video.drm && button('Im Player öffnen', 'play', () => send('play', { tab: tab.id, video: { url: video.url, type: video.type, title: tab.title || hostOf(tab.url) } }), !index),
+        !video.drm && button('Abspielen', 'play', () => send('play', { tab: tab.id, video: { url: video.url, type: video.type, title: tab.title || hostOf(tab.url) } }), !index),
         canSave(video) && saveButton(video, () => send('save', { tab: tab.id, video: { url: video.url, type: video.type, title: nameOf(video, index), height: heights.get(video.url) || 0 } })),
         iconButton('copy', 'Link kopieren', () => send('copy', { text: video.url })))));
   },
@@ -377,7 +377,7 @@ const PANELS = {
     const folder = button('Download-Ordner öffnen', 'open', () => send('download', { id: '', action: 'folder' }));
     if (!downloads.length) return [empty('Noch keine Downloads.', 'Erkannte Videos speicherst du in der Videoliste.'), el('div', { className: 'foot' }, folder)];
     return [...downloads.map(d => el('div', { className: 'row' }, el('span', { className: 'text' }, el('span', { className: 'ellipsis', title: d.name }, d.name),
-      el('span', { className: 'muted ellipsis', title: SAVE_ERRORS[d.error] || '' }, d.state === 'done' ? `${bytes(d.received)} von ${d.host}` : d.state === 'failed' ? SAVE_ERRORS[d.error] || 'Abgebrochen' : d.video && !d.total ? `${Math.floor(d.part * 100)} %, ${bytes(d.received)}` : `${bytes(d.received)}${d.total ? ' von ' + bytes(d.total) : ''}${d.state === 'paused' ? ', angehalten' : ''}`),
+      el('span', { className: 'muted' }, d.state === 'done' ? `${bytes(d.received)} von ${d.host}` : d.state === 'failed' ? SAVE_ERRORS[d.error] || 'Abgebrochen' : d.video && !d.total ? `${Math.floor(d.part * 100)} %, ${bytes(d.received)}` : `${bytes(d.received)}${d.total ? ' von ' + bytes(d.total) : ''}${d.state === 'paused' ? ', angehalten' : ''}`),
       d.state === 'running' && (d.total > 0 || d.video) && el('span', { className: 'meter' }, el('i', { style: `transform:scaleX(${d.part})` }))),
       d.state === 'done' && iconButton('open', 'Im Ordner zeigen', () => send('download', { id: d.id, action: 'show' })),
       d.state === 'failed' && d.video && iconButton('reload', 'Noch einmal versuchen', () => send('download', { id: d.id, action: 'resume' })),

@@ -22,5 +22,5 @@ Browser für Windows und iOS mit Videoerkennung (HLS, DASH, MP4) und Werbe-, Pop
 
 `.github/workflows/ios.yml` baut bei Änderungen eine unsignierte IPA und testet die App im iPhone-Simulator. Beides liegt danach als Artefakt am Lauf. Auf einem Mac:
 
-    node engine/blocklist.mjs
+    npm ci && npm run build:ios
     cd ios && xcodegen generate && open NeuraveBrowser.xcodeproj

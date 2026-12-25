@@ -64,6 +64,7 @@ struct Video: Decodable, Identifiable, Equatable {
     struct Track: Decodable, Equatable { var name: String }
     struct Info: Decodable, Equatable {
         var live: Bool
+        var encrypted: Bool
         var duration: Double
         var variants: [Variant]
         var audio: [Track]
@@ -82,6 +83,8 @@ struct Video: Decodable, Identifiable, Equatable {
     var heights: [Int] { Array(Set((info?.variants ?? []).map { Int($0.height) }.filter { $0 > 0 })).sorted(by: >) }
     /// iOS spielt HLS und MP4 selbst ab. DASH, WebM und MKV gehen nur auf der Seite.
     var isPlayable: Bool { !drm && (type == "hls" || type == "file" && !["webm", "mkv"].contains(fileExtension)) }
+
+    var isSavable: Bool { !drm && info?.live != true && info?.encrypted != true }
 
     var facts: [String] {
         var out: [String] = []

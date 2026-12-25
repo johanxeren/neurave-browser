@@ -20,6 +20,7 @@ targets:
       - { path: Resources/blocklist, type: folder, buildPhase: resources }
       - { path: ../shared/detect.js, buildPhase: resources }
       - { path: ../shared/media.js, buildPhase: resources }
+      - { path: Resources/save.js, buildPhase: resources }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.neurave.browser

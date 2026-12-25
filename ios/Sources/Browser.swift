@@ -43,6 +43,7 @@ final class Browser {
             }
         }
         downloads.onStart = { [weak self] in self?.notify("Download gestartet: \($0)") }
+        downloads.onEnd = { [weak self] in self?.notify($0) }
         if let first { open(first) } else if tabs.isEmpty { newTab() } else { active?.shown() }
         Task { [weak self] in
             await ContentBlocker.shared.load()

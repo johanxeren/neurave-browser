@@ -4,5 +4,6 @@ obj/
 dist/
 windows/ui/vendor/
 ios/Resources/blocklist/
+ios/Resources/save.js
 ios/*.xcodeproj/
 ios/Info.plist
