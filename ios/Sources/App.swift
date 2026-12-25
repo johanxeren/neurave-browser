@@ -7,6 +7,23 @@ final class Interface {
     var sheet: Sheet?
     var showsTabs = false
     var isEditing = false
+    /// Bild der Seite, solange es zwischen Vollbild und Karte fliegt.
+    private(set) var flight: UIImage?
+
+    /// Zeigt oder schließt die Übersicht. Die Seite schrumpft dabei in ihre Karte und wächst wieder heraus.
+    func setTabs(_ shown: Bool, from image: UIImage?) {
+        guard showsTabs != shown, flight == nil else { return }
+        guard let image, !UIAccessibility.isReduceMotionEnabled else {
+            withAnimation(.smoothMove) { showsTabs = shown }
+            return
+        }
+        flight = image
+        Task {
+            // Erst muss das Bild am Startpunkt stehen, dann fliegt es los.
+            try? await Task.sleep(for: .milliseconds(20))
+            withAnimation(.flight) { showsTabs = shown } completion: { self.flight = nil }
+        }
+    }
 }
 
 @main
@@ -30,6 +47,7 @@ struct RootView: View {
     @Environment(Browser.self) private var browser
     @Environment(Interface.self) private var ui
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var space
 
     var body: some View {
         @Bindable var ui = ui
@@ -37,22 +55,28 @@ struct RootView: View {
             Color.surface.ignoresSafeArea()
             VStack(spacing: 0) {
                 PageView()
+                    .background { Color.clear.matchedGeometryEffect(id: "seite", in: space, isSource: !ui.showsTabs) }
                 BottomBar()
             }
             .ignoresSafeArea(.keyboard)
-            .scaleEffect(ui.showsTabs && !reduceMotion ? 0.94 : 1)
             .accessibilityHidden(ui.showsTabs || ui.isEditing)
 
             if ui.isEditing { AddressEditor().transition(.opacity).zIndex(1) }
-            if ui.showsTabs {
-                TabOverview()
-                    .transition(reduceMotion ? .opacity : .scale(scale: 1.05).combined(with: .opacity))
-                    .zIndex(2)
+            if ui.showsTabs { TabOverview(space: space).transition(.opacity).zIndex(2) }
+            if let image = ui.flight {
+                Color.surface
+                    .overlay(alignment: .top) { Image(uiImage: image).resizable().scaledToFill() }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .shadow(color: .black.opacity(0.22), radius: 22, y: 8)
+                    .matchedGeometryEffect(id: "seite", in: space, isSource: false)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.identity)
+                    .zIndex(3)
             }
-            NoticeView().zIndex(3)
+            NoticeView().zIndex(4)
         }
-        .animation(.smoothMove, value: ui.showsTabs)
-        .animation(.easeOut(duration: 0.2), value: ui.isEditing)
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .smoothMove, value: ui.isEditing)
         .sheet(item: $ui.sheet) { sheet in
             Group {
                 switch sheet {
@@ -95,7 +119,7 @@ struct PageView: View {
                 } else if tab.url == nil {
                     HomeView().transition(.opacity)
                 } else {
-                    WebHost(tab: tab)
+                    WebHost(tab: tab, index: browser.tabs.firstIndex { $0.id == tab.id } ?? 0)
                 }
             }
         }
@@ -104,9 +128,13 @@ struct PageView: View {
     }
 }
 
-/// Hält die Webansicht des aktiven Tabs und blendet beim Wechsel weich über.
+/// Hält die Webansicht des aktiven Tabs. Beim Wechsel schiebt sich die neue Seite aus der Richtung herein, in der ihr Tab liegt.
 struct WebHost: UIViewRepresentable {
     var tab: BrowserTab
+    var index: Int
+
+    final class Memory { var index = 0 }
+    func makeCoordinator() -> Memory { Memory() }
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
@@ -115,14 +143,24 @@ struct WebHost: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UIView, context: Context) {
+        let side: CGFloat = index < context.coordinator.index ? -1 : 1
+        context.coordinator.index = index
         guard let web = tab.webView, view.subviews.last !== web else { return }
         let old = view.subviews.filter { $0 !== web }
+        web.transform = .identity
         web.frame = view.bounds
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(web)
         guard !old.isEmpty else { return }
+        let shift = UIAccessibility.isReduceMotionEnabled ? 0 : side * 56
         web.alpha = 0
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { web.alpha = 1 } completion: { _ in
+        web.transform = CGAffineTransform(translationX: shift, y: 0)
+        UIView.animate(springDuration: 0.42, bounce: 0.08, options: [.allowUserInteraction]) {
+            web.alpha = 1
+            web.transform = .identity
+            old.forEach { $0.transform = CGAffineTransform(translationX: -shift * 0.6, y: 0) }
+        } completion: { _ in
+            old.forEach { $0.transform = .identity }
             if view.subviews.last === web { old.forEach { $0.removeFromSuperview() } }
         }
     }
@@ -138,7 +176,7 @@ struct HomeView: View {
         } else {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 82), spacing: 10)], spacing: 24) {
-                    ForEach(links) { link in
+                    ForEach(Array(links.enumerated()), id: \.element.id) { index, link in
                         Button { browser.go(link.url) } label: {
                             VStack(spacing: 9) {
                                 Letter(url: link.url, size: 60)
@@ -146,6 +184,7 @@ struct HomeView: View {
                             }
                         }
                         .buttonStyle(Press())
+                        .rise(index)
                     }
                 }
                 .padding(.horizontal, 22)
@@ -176,7 +215,7 @@ struct NoticeView: View {
                 .padding(.bottom, 68)
                 .frame(maxWidth: 560)
                 .onTapGesture { browser.dismissNotice() }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(.offset(y: 40).combined(with: .scale(scale: 0.92, anchor: .bottom)).combined(with: .opacity))
                 .id(notice.id)
                 .onAppear { AccessibilityNotification.Announcement(notice.text).post() }
             }

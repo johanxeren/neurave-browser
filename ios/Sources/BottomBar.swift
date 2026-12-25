@@ -97,7 +97,7 @@ struct BottomBar: View {
         let tab = browser.active
         Task {
             await tab?.takeSnapshot()
-            ui.showsTabs = true
+            ui.setTabs(true, from: tab?.url == nil ? nil : tab?.snapshot)
         }
     }
 }
@@ -120,6 +120,7 @@ struct BarButton: View {
 struct VideosButton: View {
     @Environment(Browser.self) private var browser
     @Environment(Interface.self) private var ui
+    @State private var finds = 0
 
     var body: some View {
         let count = browser.active?.videos.count ?? 0
@@ -138,10 +139,12 @@ struct VideosButton: View {
             .frame(minWidth: 44)
             .frame(height: 42)
             .background(count > 0 ? Color.brand : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background { Ripple(trigger: finds) }
         }
         .buttonStyle(Press())
         .animation(.pop, value: count)
-        .sensoryFeedback(.success, trigger: count > 0) { !$0 && $1 }
+        .onChange(of: count > 0) { if count > 0 { finds += 1 } }
+        .sensoryFeedback(.success, trigger: finds)
         .accessibilityLabel(count == 0 ? "Videos, keine erkannt" : count == 1 ? "1 Video erkannt" : "\(count) Videos erkannt")
     }
 }
@@ -178,7 +181,7 @@ struct AddressEditor: View {
                 ForEach(links.reversed()) { link in
                     Button { browser.go(link.url); close() } label: { LinkRow(link: link) }
                         .buttonStyle(Press(scale: 0.98))
-                        .transition(.opacity.combined(with: .offset(y: 8)))
+                        .transition(.opacity.combined(with: .offset(y: 18)).combined(with: .scale(scale: 0.96, anchor: .bottom)))
                 }
             }
             .padding(.horizontal, 20)

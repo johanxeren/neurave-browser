@@ -22,6 +22,53 @@ extension Color {
 extension Animation {
     static let smoothMove = Animation.spring(duration: 0.38, bounce: 0.14)
     static let pop = Animation.spring(duration: 0.45, bounce: 0.38)
+    static let flight = Animation.spring(duration: 0.46, bounce: 0.12)
+}
+
+/// Lässt Inhalte nacheinander von unten hereinkommen.
+private struct Rise: ViewModifier {
+    var index: Int
+    @State private var isShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isShown ? 1 : 0)
+            .offset(y: isShown || reduceMotion ? 0 : 22)
+            .scaleEffect(isShown || reduceMotion ? 1 : 0.92)
+            .onAppear {
+                let animation = reduceMotion ? Animation.easeOut(duration: 0.2) : Animation.spring(duration: 0.5, bounce: 0.2).delay(Double(min(index, 12)) * 0.035)
+                withAnimation(animation) { isShown = true }
+            }
+    }
+}
+extension View {
+    func rise(_ index: Int) -> some View { modifier(Rise(index: index)) }
+}
+
+/// Eine Welle, die sich einmal vom Knopf löst, wenn ein Video gefunden wurde.
+struct Ripple: View {
+    var trigger: Int
+    private struct Wave { var scale = 1.0; var opacity = 0.0 }
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(Color.brand, lineWidth: 2)
+            .keyframeAnimator(initialValue: Wave(), trigger: trigger) { view, wave in
+                view.scaleEffect(wave.scale).opacity(wave.opacity)
+            } keyframes: { _ in
+                KeyframeTrack(\.scale) {
+                    LinearKeyframe(1, duration: 0.01)
+                    CubicKeyframe(1.55, duration: 0.7)
+                }
+                KeyframeTrack(\.opacity) {
+                    LinearKeyframe(0.9, duration: 0.01)
+                    CubicKeyframe(0, duration: 0.7)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 }
 
 /// Gibt beim Drücken leicht nach.

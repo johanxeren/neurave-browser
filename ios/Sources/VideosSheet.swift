@@ -14,7 +14,7 @@ struct VideosSheet: View {
                 }
                 ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
                     if index > 0 { Rectangle().fill(Color.line).frame(height: 1 / 3) }
-                    if let tab = browser.active { VideoRow(video: video, tab: tab, isFirst: index == 0) }
+                    if let tab = browser.active { VideoRow(video: video, tab: tab, isFirst: index == 0).rise(index) }
                 }
                 if browser.active?.hasProtectedVideo == true {
                     Text("Ein Video auf dieser Seite ist mit DRM geschützt. Es läuft nur auf der Seite selbst.").font(.footnote).foregroundStyle(Color.muted).padding(.top, 14)
@@ -62,7 +62,7 @@ struct VideoRow: View {
                     } label: { PillLabel(title: height.map { "\($0)p" } ?? "Auto", symbol: "slider.horizontal.3") }
                 }
                 if video.isSavable {
-                    SaveButton(progress: browser.downloads.running(video)?.progress, hasTitle: !video.isPlayable) {
+                    SaveButton(progress: browser.downloads.running(video)?.progress, isSaved: browser.downloads.isSaved(video), hasTitle: !video.isPlayable) {
                         Task { browser.downloads.save(video, title: name, height: height, agent: await tab.agent()) }
                     }
                 }
@@ -93,9 +93,10 @@ struct VideoRow: View {
     }
 }
 
-/// Pfeil nach unten, beim Speichern ein Ring mit dem Fortschritt.
+/// Pfeil nach unten, beim Speichern ein Ring mit dem Fortschritt, danach ein Haken.
 struct SaveButton: View {
     var progress: Double?
+    var isSaved: Bool
     var hasTitle: Bool
     var action: () -> Void
 
@@ -107,7 +108,11 @@ struct SaveButton: View {
                         Circle().stroke(Color.line, lineWidth: 2.5)
                         Circle().trim(from: 0, to: max(0.03, progress)).stroke(Color.brand, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
                     } else {
-                        Image(systemName: "arrow.down.to.line").foregroundStyle(Color.ink).transition(.scale.combined(with: .opacity))
+                        Image(systemName: isSaved ? "checkmark" : "arrow.down.to.line")
+                            .foregroundStyle(isSaved ? Color.brand : Color.ink)
+                            .contentTransition(.symbolEffect(.replace))
+                            .symbolEffect(.bounce, value: isSaved)
+                            .transition(.scale(scale: 0.3).combined(with: .opacity))
                     }
                 }
                 .frame(width: 18, height: 18)
@@ -117,9 +122,12 @@ struct SaveButton: View {
             .frame(minHeight: 44)
             .background(Color.raised, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             .animation(.smoothMove, value: progress)
+            .animation(.pop, value: progress == nil)
         }
         .buttonStyle(Press(scale: 0.96))
         .disabled(progress != nil)
+        .sensoryFeedback(.impact(weight: .light), trigger: progress != nil) { !$0 && $1 }
+        .sensoryFeedback(.success, trigger: isSaved) { !$0 && $1 }
         .accessibilityLabel(progress.map { "Wird gespeichert, \(Int($0 * 100)) Prozent" } ?? "Video speichern")
     }
 }

@@ -59,6 +59,8 @@ final class Downloads: NSObject {
 
     func running(_ video: Video) -> Item? { items.first { $0.state == .running && $0.source == video.url } }
 
+    func isSaved(_ video: Video) -> Bool { items.first { $0.source == video.url }?.state == .done }
+
     func save(_ video: Video, title: String, height: Int?, agent: String) {
         guard running(video) == nil else { return }
         let item = Item()

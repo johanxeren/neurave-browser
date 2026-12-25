@@ -176,9 +176,11 @@ final class BrowserTests: XCTestCase {
         // Tabs
         await tab.takeSnapshot()
         XCTAssertNotNil(tab.snapshot)
-        ui.showsTabs = true
+        ui.setTabs(true, from: tab.snapshot)
+        try await wait("Seite in ihre Karte geflogen") { self.ui.showsTabs && self.ui.flight == nil }
         try await picture("8-tabs")
-        ui.showsTabs = false
+        ui.setTabs(false, from: tab.snapshot)
+        try await wait("Seite wieder im Vollbild") { !self.ui.showsTabs && self.ui.flight == nil }
         browser.preferences.theme = "light"
         ui.sheet = .videos
         try await picture("9-hell")

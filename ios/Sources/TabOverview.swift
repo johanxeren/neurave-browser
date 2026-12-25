@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TabOverview: View {
+    var space: Namespace.ID
     @Environment(Browser.self) private var browser
     @Environment(Interface.self) private var ui
 
@@ -10,9 +11,9 @@ struct TabOverview: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 158, maximum: 240), spacing: 14)], spacing: 18) {
                         ForEach(browser.tabs) { tab in
-                            TabCard(tab: tab, isActive: tab.id == browser.activeID) {
+                            TabCard(tab: tab, isActive: tab.id == browser.activeID, space: space) {
                                 browser.activate(tab)
-                                ui.showsTabs = false
+                                ui.setTabs(false, from: tab.url == nil ? nil : tab.snapshot)
                             } close: {
                                 withAnimation(.smoothMove) { browser.close(tab) }
                             }
@@ -26,20 +27,20 @@ struct TabOverview: View {
             HStack {
                 Button("Alle schließen") {
                     withAnimation(.smoothMove) { browser.closeAll() }
-                    ui.showsTabs = false
+                    ui.setTabs(false, from: nil)
                 }
                 .foregroundStyle(Color.muted)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 Button {
                     browser.newTab()
-                    ui.showsTabs = false
+                    ui.setTabs(false, from: nil)
                 } label: {
                     Image(systemName: "plus").font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.onBrand)
                         .frame(width: 58, height: 44).background(Color.brand, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 }
                 .buttonStyle(Press())
                 .accessibilityLabel("Neuer Tab")
-                Button("Fertig") { ui.showsTabs = false }
+                Button("Fertig") { ui.setTabs(false, from: browser.active?.url == nil ? nil : browser.active?.snapshot) }
                     .fontWeight(.semibold)
                     .foregroundStyle(Color.brand)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing)
@@ -55,6 +56,8 @@ struct TabOverview: View {
 struct TabCard: View {
     var tab: BrowserTab
     var isActive: Bool
+    var space: Namespace.ID
+    @Environment(Interface.self) private var ui
     var open: () -> Void
     var close: () -> Void
     @GestureState(resetTransaction: Transaction(animation: .pop)) private var offset: CGFloat = 0
@@ -68,6 +71,9 @@ struct TabCard: View {
                     }
                     .frame(height: 200)
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    // Während das Bild der Seite hierher fliegt, bleibt der Platz leer.
+                    .opacity(isActive && ui.flight != nil ? 0 : 1)
+                    .background { if isActive { Color.clear.matchedGeometryEffect(id: "seite", in: space, isSource: ui.showsTabs) } }
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(isActive ? Color.brand : Color.line, lineWidth: isActive ? 2 : 1))
             }
             .buttonStyle(Press(scale: 0.96))
