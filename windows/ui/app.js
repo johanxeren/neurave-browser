@@ -56,14 +56,14 @@ function createTab(id) {
   const face = el('span', { className: 'face' }), title = el('span', { className: 'title' });
   const sound = el('button', { className: 'sound', onclick: () => send('mute', { tab: id }) });
   const close = el('button', { className: 'close', title: 'Schließen (Strg+W)', 'aria-label': 'Tab schließen', onclick: () => send('close', { tab: id }) }, icon('close'));
-  const node = el('div', { className: 'tab', role: 'tab', onauxclick: e => { if (e.button === 1) send('close', { tab: id }); }, onmousedown: e => { if (e.button === 1) e.preventDefault(); },
+  const node = el('div', { className: 'tab', role: 'tab', onauxclick: e => { if (e.button === 1) send('close', { tab: id }); }, oncontextmenu: e => { e.preventDefault(); showTabMenu(id); }, onmousedown: e => { if (e.button === 1) e.preventDefault(); },
     onkeydown: e => { if (e.key === 'Enter' && e.target === node) send('activate', { tab: id }); }, onpointerdown: e => { if (e.button === 0 && !e.target.closest('button')) grab(e, id, node); } }, face, title, sound, close);
   return Object.assign(node, { parts: { face, title, sound }, glide: new Glide(node) });
 }
 function renderTabs() {
   const fresh = tabNodes.size > 0, spots = new Map();
   // Erst merken, wo alles gerade zu sehen ist. Das Layout springt dann sofort ans Ziel, und die Federn holen es ein.
-  if (fresh && !held) for (const node of [...tabNodes.values(), $('newtab')]) spots.set(node, node.offsetLeft + node.glide.now()[0]);
+  if (fresh && !held) for (const node of [...tabNodes.values(), $('newtab'), $('newprivate')]) spots.set(node, node.offsetLeft + node.glide.now()[0]);
   for (const [id, node] of tabNodes) if (!state.tabs.some(tab => tab.id === id)) {
     tabNodes.delete(id); spots.delete(node);
     Object.assign(node.style, { position: 'absolute', left: node.offsetLeft + 'px', top: 0, bottom: '4px', width: node.offsetWidth + 'px', pointerEvents: 'none' });
@@ -82,6 +82,7 @@ function renderTabs() {
     if (created && fresh) move(node, [{ opacity: 0, scale: .86 }, { opacity: 1, scale: 1 }], 420, SPRING);
     const { face, title, sound } = node.parts, name = tab.title || hostOf(tab.url) || 'Neuer Tab', selected = tab.id === state.active;
     node.classList.toggle('asleep', !!tab.asleep);
+    decorateTab(node, tab);
     if (title.textContent !== name) { const old = title.textContent; title.textContent = name; node.title = name; if (old) move(title, [{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }]); }
     if (node.getAttribute('aria-selected') !== String(selected)) { node.setAttribute('aria-selected', String(selected)); node.tabIndex = selected ? 0 : -1; }
     const look = tab.loading ? 'spin' : tab.player ? 'play' : 'icon:' + tab.icon + hostOf(tab.url);
@@ -98,7 +99,7 @@ function renderTabs() {
   if (!held) chase(!fresh);
 }
 /** Die Fläche hinter dem aktiven Tab gleitet mit derselben Feder wie die Tabs. */
-glider.glide = new Glide(glider); $('newtab').glide = new Glide($('newtab'));
+glider.glide = new Glide(glider); for (const id of ['newtab', 'newprivate']) $(id).glide = new Glide($(id));
 function chase(instant) {
   const node = tabNodes.get(state.active);
   glider.style.opacity = node ? 1 : 0;
@@ -181,6 +182,7 @@ function renderBar() {
   const star = $('star'), marked = !!state.bookmarked;
   if (same && marked && !star.classList.contains('on')) { move(star.firstChild, [{ transform: 'scale(.4) rotate(-72deg)' }, { transform: 'none' }], 620, SPRING); burst(star); }
   star.classList.toggle('on', marked); star.hidden = !page;
+  renderZoom(tab, same); renderPrivate(tab);
   const count = tab ? videosOf(tab.id).length : 0, videos = $('videos');
   if (count !== counted) {
     const label = count === 1 ? '1 Video' : count + ' Videos', grown = count && !counted;
@@ -326,6 +328,7 @@ addEventListener('resize', () => place());
 // ---------- Startseite ----------
 let homeKey = '';
 function renderHome() {
+  if (active()?.private) { if (homeKey !== 'private') { homeKey = 'private'; showPrivateHome(); } return; }
   const key = JSON.stringify(home);
   if (key === homeKey) return;
   homeKey = key;
@@ -446,10 +449,12 @@ const PANELS = {
       flag('secureDns', 'Verschlüsseltes DNS', 'Über Cloudflare 1.1.1.1'),
       flag('saveHistory', 'Verlauf speichern', 'Nur auf diesem PC'),
       flag('savePasswords', 'Passwörter speichern anbieten'),
+      flag('checkUpdates', 'Nach Updates suchen', 'Installiert wird erst, wenn du zustimmst.'),
       flag('allowLocal', 'Lokale Adressen erlauben', 'Für localhost beim Entwickeln. Dann erreichen auch Webseiten Dienste auf diesem PC.'),
+      el('div', { className: 'setting' }, el('span', {}, 'Lesezeichen übernehmen', el('small', {}, 'Aus Chrome, Edge und Brave auf diesem PC')), button('Übernehmen', 'bookmark', () => send('import'))),
       el('div', { className: 'setting' }, el('span', {}, 'Browserdaten', el('small', {}, 'Du wirst überall abgemeldet.')), button('Cookies löschen', null, () => send('clear'))),
       el('div', { className: 'setting' }, 'Verlauf', button('Verlauf löschen', null, () => send('forget'))),
-      empty('Version ' + settings.version)];
+      updateRow()];
   }
 };
 let panelKey = '';
@@ -458,7 +463,7 @@ function renderPanel() {
   $('panel').hidden = false;
   const tab = active();
   // Nur neu aufbauen, wenn sich etwas geändert hat. Sonst springen Fokus und Scrollposition.
-  const key = JSON.stringify({ videos: [tab?.id, tab?.title, tab && videosOf(tab.id), media.get(tab?.id)?.drm], bookmarks: home, history: historyItems, downloads, settings, shield: [tab?.url, tab?.blocked, tab?.popup, state.ads, state.popups, state.dns, settings.engine] }[panel]) + panel;
+  const key = JSON.stringify({ videos: [tab?.id, tab?.title, tab && videosOf(tab.id), media.get(tab?.id)?.drm], bookmarks: home, history: historyItems, downloads, settings: [settings, update], shield: [tab?.url, tab?.blocked, tab?.popup, state.ads, state.popups, state.dns, settings.engine] }[panel]) + panel;
   if (key === panelKey) return;
   panelKey = key;
   const same = $('panel').dataset.name === panel;
@@ -470,7 +475,9 @@ function renderPanel() {
       : nav || el('nav', {}, el('i'), Object.entries(MENU).map(([name, label]) => el('button', { name, onclick: () => { if (panel !== name) togglePanel(name); } }, label)));
     if (MENU[panel]) for (const button of head.querySelectorAll('button')) button.setAttribute('aria-current', String(button.name === panel));
     if (!nav || !MENU[panel]) $('panel').replaceChildren(head); else while (nav.nextSibling) nav.nextSibling.remove();
-    if (MENU[panel]) { const button = head.querySelector('[aria-current=true]'), mark = head.querySelector('i'); mark.style.left = button.offsetLeft + 'px'; mark.style.width = button.offsetWidth + 'px'; }
+    if (MENU[panel]) { const button = head.querySelector('[aria-current=true]'), mark = head.querySelector('i'), before = mark.getBoundingClientRect();
+      mark.style.left = button.offsetLeft + 'px'; mark.style.width = button.offsetWidth + 'px';
+      if (before.width) move(mark, [{ transform: `translateX(${before.x - mark.getBoundingClientRect().x}px) scaleX(${before.width / button.offsetWidth})` }, { transform: 'none' }], 460); }
     $('panel').append(
       panel === 'history' ? el('input', { className: 'field', type: 'search', placeholder: 'Verlauf durchsuchen', 'aria-label': 'Verlauf durchsuchen', oninput: e => { clearTimeout(timer); timer = setTimeout(() => send('history', { query: e.target.value }), 120); } }) : '', el('div', { className: 'body' }));
   }
@@ -518,6 +525,78 @@ const receive = {
 };
 function collector(id) { if (!media.has(id)) media.set(id, new NeuraveMedia.Collector()); return media.get(id); }
 host.addEventListener('message', ({ data }) => receive[data.type]?.(data));
+
+// ---------- Private Tabs, Anheften, Zoom ----------
+function decorateTab(node, tab) {
+  node.classList.toggle('private', !!tab.private);
+  node.classList.toggle('pinned', !!tab.pinned);
+}
+function renderPrivate(tab) { document.body.classList.toggle('private', !!tab?.private); }
+function showPrivateHome() {
+  const mark = el('div', { className: 'mark' }, icon('hidden'));
+  const parts = [mark, el('h1', {}, 'Privater Tab'), el('p', {}, 'Verlauf, Cookies und Anmeldungen verschwinden, sobald du alle privaten Tabs schließt.'),
+    el('p', { className: 'muted' }, 'Downloads und Lesezeichen bleiben. Webseiten und dein Internetanbieter können deinen Besuch weiterhin sehen.')];
+  $('home').replaceChildren(el('div', { className: 'incognito' }, parts));
+  parts.forEach((part, i) => move(part, [{ opacity: 0, transform: `translateY(${i ? 16 : 0}px) scale(${i ? 1 : .7})` }, { opacity: 1, transform: 'none' }], i ? 420 : 620, i ? OUT : SPRING, i * 60));
+  // Der Strich zieht sich einmal durch das Auge.
+  const path = mark.querySelector('path');
+  path.setAttribute('pathLength', '1');
+  move(path, [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], 900, 'cubic-bezier(.6,0,.2,1)', 80);
+}
+let zoomed = 100;
+function renderZoom(tab, same) {
+  const node = $('zoom'), zoom = tab?.url && tab.zoom || 100;
+  if (zoom === zoomed) return;
+  const shown = !node.hidden;
+  zoomed = zoom;
+  node.hidden = zoom === 100;
+  if (node.hidden) return;
+  if (!node.firstChild) node.append(el('span'));
+  if (shown && same) roll(node.firstChild, zoom + ' %'); else node.firstChild.textContent = zoom + ' %';
+  if (!shown && same) move(node, [{ transform: 'scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 460, SPRING);
+}
+function showTabMenu(id) {
+  const tab = state.tabs.find(t => t.id === id);
+  if (!tab) return;
+  input.blur();
+  const act = (label, name, cmd) => button(label, name, () => { closeOverlay(); send(cmd, { tab: id }); });
+  const others = state.tabs.some(t => t.id !== id && !t.pinned);
+  openOverlay('tabmenu', [el('div', { className: 'tabmenu', role: 'group', 'aria-label': 'Tab' }, el('span', { className: 'ellipsis' }, tab.title || hostOf(tab.url) || 'Neuer Tab'),
+    !tab.player && !tab.private && act(tab.pinned ? 'Lösen' : 'Anheften', 'pin', 'pin'),
+    !tab.player && act('Duplizieren', 'copy', 'duplicate'),
+    (tab.audible || tab.muted) && act(tab.muted ? 'Ton an' : 'Stummschalten', tab.muted ? 'sound' : 'mute', 'mute'),
+    others && act('Andere schließen', 'close', 'others'))]);
+  const buttons = $('over').querySelectorAll('button');
+  buttons.forEach((node, i) => move(node, [{ opacity: 0, transform: 'translateY(-8px) scale(.94)' }, { opacity: 1, transform: 'none' }], 460, SPRING, 30 + i * 28));
+  buttons[0]?.focus({ focusVisible: false });
+}
+const closeTabMenu = () => { if (overlay === 'tabmenu') closeOverlay(); };
+addEventListener('blur', closeTabMenu); // Klick in die Webseite
+addEventListener('pointerdown', e => { if (!$('over').contains(e.target)) closeTabMenu(); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') closeTabMenu(); });
+$('newprivate').append(icon('hidden')); $('newprivate').onclick = () => send('private');
+$('zoom').onclick = () => send('zoom', { by: 0 });
+
+// ---------- Updates ----------
+let update = { state: 'idle', version: '', part: 0 }, announced = '';
+const installUpdate = () => send('update', { action: 'install' });
+function updateRow() {
+  const text = { checking: 'Es wird gesucht …', current: 'Du hast die neueste Version.', available: `Version ${update.version} ist da. Der Browser startet zum Installieren kurz neu.`, loading: `Version ${update.version} wird geladen, ${Math.floor(update.part * 100)} %`,
+    ready: 'Das Update ist geprüft und wird installiert.', none: 'Es ist noch keine Version zum Herunterladen veröffentlicht.', offline: 'GitHub ist gerade nicht erreichbar. Versuche es später noch einmal.', invalid: 'Die geladene Datei war beschädigt und wurde gelöscht.' }[update.state];
+  const busy = ['checking', 'loading', 'ready'].includes(update.state);
+  return el('div', { className: 'setting update' }, el('span', {}, 'Version ' + settings.version, text && el('small', {}, text), update.state === 'loading' && el('span', { className: 'meter' }, el('i', { style: `transform:scaleX(${update.part})` }))),
+    update.state === 'available' ? button('Aktualisieren', 'download', installUpdate, true) : !busy && button('Nach Updates suchen', 'reload', () => send('update')));
+}
+receive.update = m => {
+  const before = update.state;
+  update = m;
+  $('menu').classList.toggle('news', m.state === 'available');
+  renderPanel();
+  if (m.state === 'available' && before !== 'available' && announced !== m.version && panel !== 'settings') {
+    announced = m.version;
+    notice(`Version ${m.version} ist da.`, [button('Aktualisieren', 'download', () => { closeOverlay(); togglePanel('settings'); installUpdate(); }, true)], 12000);
+  }
+};
 
 // Beim Start setzt sich die Leiste in einem Zug zusammen.
 enter([...$('bar').children], { y: -8, step: 16 });

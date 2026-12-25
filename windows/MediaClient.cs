@@ -27,12 +27,19 @@ internal sealed class MediaClient(DnsProxy proxy) : IDisposable
             void Add(string name, string? value) { if (!string.IsNullOrEmpty(value)) request.Headers.TryAddWithoutValidation(name, value); }
             Add("Referer", headers.Referer); Add("Origin", headers.Origin); Add("User-Agent", headers.UserAgent); Add("Range", range);
             // Cookies je Ziel neu bestimmen, damit eine Weiterleitung sie nie an eine fremde Domain trägt.
-            Add("Cookie", string.Join("; ", (await cookies.GetCookiesAsync(url)).Select(c => c.Name + "=" + c.Value)));
+            Add("Cookie", await Cookies(cookies, url));
             var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop);
             if ((int)response.StatusCode is < 300 or >= 400 || response.Headers.Location is not { } location || hop == 8) return (response, url);
             response.Dispose();
             url = new Uri(new Uri(url), location).AbsoluteUri;
         }
+    }
+
+    static async Task<string> Cookies(CoreWebView2CookieManager cookies, string url)
+    {
+        try { return string.Join("; ", (await cookies.GetCookiesAsync(url)).Select(c => c.Name + "=" + c.Value)); }
+        // Der private Tab ist schon geschlossen, seine Cookies gibt es nicht mehr.
+        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { return ""; }
     }
 
     static async Task<MemoryStream> Read(HttpContent content, int limit)
@@ -102,7 +109,7 @@ internal sealed class MediaClient(DnsProxy proxy) : IDisposable
     }
 
     /// <summary>Beantwortet /p?u=… des Players. Große Dateien kommen in Stücken, damit der Speicher klein bleibt.</summary>
-    public async Task Stream(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string url, MediaHeaders headers)
+    public async Task Stream(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string url, MediaHeaders headers, CoreWebView2CookieManager? cookies = null)
     {
         var environment = core.Environment;
         try
@@ -111,7 +118,7 @@ internal sealed class MediaClient(DnsProxy proxy) : IDisposable
             // Nur offene Bereiche ("bytes=0-") kommen vom Videoelement und werden gestückelt.
             if (range != null && range.EndsWith('-') && long.TryParse(range.AsSpan("bytes=".Length, range.Length - "bytes=-".Length), CultureInfo.InvariantCulture, out var from))
                 range = $"bytes={from}-{from + Chunk - 1}";
-            var (response, final) = await Get(url, headers, range, core.CookieManager);
+            var (response, final) = await Get(url, headers, range, cookies ?? core.CookieManager);
             using var _ = response;
             var body = await Read(response.Content, Limit);
             var status = (int)response.StatusCode;

@@ -9,7 +9,7 @@
     <RootNamespace>NeuraveBrowser</RootNamespace>
     <Product>Neurave Browser</Product>
     <AssemblyTitle>Neurave Browser</AssemblyTitle>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <ApplicationIcon>Neurave.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

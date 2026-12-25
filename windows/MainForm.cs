@@ -15,8 +15,9 @@ internal sealed partial class MainForm : Form
     readonly string? firstUrl;
     Tabs? tabs;
     Downloads? downloads;
+    Updates? updates;
     CoreWebView2Environment? environment;
-    bool fullscreen, wasMaximized, helloSeen, full; // full: Vollbild mit F11
+    bool fullscreen, wasMaximized, helloSeen, watchUpdates, full; // full: Vollbild mit F11
     readonly long started = Environment.TickCount64;
     readonly List<string> early = [];
     /// <summary>Nach einem Absturz des Browserkerns neu starten. Die Tabs stehen in der gespeicherten Sitzung.</summary>
@@ -33,6 +34,7 @@ internal sealed partial class MainForm : Form
     public MainForm(string? url, string? folder = null)
     {
         firstUrl = url;
+        watchUpdates = folder == null;
         data = folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NeuraveBrowser");
         icons = Path.Combine(data, "icons");
         Directory.CreateDirectory(icons);
@@ -77,11 +79,14 @@ internal sealed partial class MainForm : Form
             tabs.KeepTyping += () => BeginInvoke(() => FocusAddress(true));
             downloads = new(shell, tabs.Media, tabs.Notice);
             tabs.Downloading += downloads.FromPage;
+            updates = new(proxy, Path.Combine(data, "Update"), Application.ProductVersion);
+            updates.Changed += PushUpdate;
             if (store.Settings.RestoreSession) tabs.Restore(store.Session);
             if (firstUrl != null || tabs.All.Count == 0) await tabs.Open(firstUrl ?? store.Settings.HomeUrl);
             foreach (var url in early) await tabs.Open(url);
             early.Clear();
             if (helloSeen) Hello();
+            if (watchUpdates) updates.Watch(() => store.Settings.CheckUpdates);
         }
         catch (Exception x) when (x is WebView2RuntimeNotFoundException or COMException or UnauthorizedAccessException or IOException)
         {
@@ -215,6 +220,8 @@ internal sealed partial class MainForm : Form
         tabs?.Dispose();
         shell.View.Dispose();
         proxy.Dispose();
+        updates?.Launch();
+        updates?.Dispose();
     }
 
     // ---------- Tastatur ----------
@@ -225,6 +232,10 @@ internal sealed partial class MainForm : Form
         Action? run = e.KeyData switch
         {
             Keys.Control | Keys.T => () => _ = NewTab(),
+            Keys.Control | Keys.Shift | Keys.N => () => _ = NewPrivate(),
+            Keys.Control | Keys.Oemplus or Keys.Control | Keys.Shift | Keys.Oemplus or Keys.Control | Keys.Add => () => { if (active != null) tabs.ZoomBy(active, 1); },
+            Keys.Control | Keys.OemMinus or Keys.Control | Keys.Subtract => () => { if (active != null) tabs.ZoomBy(active, -1); },
+            Keys.Control | Keys.D0 or Keys.Control | Keys.NumPad0 => () => { if (active != null) tabs.ZoomBy(active, 0); },
             Keys.Control | Keys.W or Keys.Control | Keys.F4 => () => { if (active != null) tabs.Close(active); },
             Keys.Control | Keys.Shift | Keys.T => tabs.Reopen,
             Keys.Control | Keys.Tab or Keys.Control | Keys.PageDown => () => tabs.Step(1),
@@ -262,6 +273,7 @@ internal sealed partial class MainForm : Form
     /// <summary>keep: weitertippen lassen, nichts neu markieren.</summary>
     void FocusAddress(bool keep) { shell.View.Focus(); shell.Send(new() { ["type"] = "focus", ["keep"] = keep }); }
     void FocusAddress() => FocusAddress(false);
+    async Task NewPrivate() { await tabs!.Open(null, hidden: true); FocusAddress(); }
     void Panel(string name) => shell.Send(new() { ["type"] = "panel", ["name"] = name });
 
     // ---------- Nachrichten der Oberfläche ----------
@@ -286,6 +298,13 @@ internal sealed partial class MainForm : Form
                 else WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
                 break;
             case "new": _ = NewTab(); break;
+            case "private": _ = NewPrivate(); break;
+            case "pin": if (tab != null) tabs.Pin(tab); break;
+            case "duplicate": if (tab is { Player: false }) _ = tabs.Open(tab.Url.Length > 0 ? tab.Url : null, true, tab); break;
+            case "others": if (tab != null) tabs.CloseOthers(tab); break;
+            case "zoom": if (tab != null) tabs.ZoomBy(tab, (int)Number("by")); break;
+            case "import": ImportBookmarks(); break;
+            case "update": _ = Text("action") == "install" ? InstallUpdate() : updates!.Check(true); break;
             case "open": if (Sites.IsWeb(Text("url"))) _ = tabs.Open(Text("url"), m["background"]?.GetValue<bool>() != true, tab); break;
             case "close": if (tab != null) tabs.Close(tab); break;
             case "activate": if (tab != null) _ = tabs.Activate(tab); break;
@@ -320,19 +339,14 @@ internal sealed partial class MainForm : Form
                 catch (Exception e) when (e is ExternalException or ArgumentNullException) { tabs.Notice("Die Zwischenablage ist gerade belegt."); }
                 break;
             case "site":
-                if (tab == null || Sites.Host(tab.Url) is not { Length: > 0 } host) break;
-                void Toggle(HashSet<string> set) { if (!set.Remove(host)) set.Add(host); }
-                Toggle(Text("name") == "ads" ? store.Settings.AdsAllowed : store.Settings.PopupsAllowed);
-                store.SettingsChanged();
-                tabs.Changed();
-                if (Text("name") == "ads") tab.Core?.Reload();
+                if (tab != null) tabs.ToggleSite(tab, Text("name") == "ads");
                 break;
             case "setting": Setting(Text("name"), m["value"]); break;
             case "clear": _ = ClearData(); break;
             case "save":
                 if (tab == null || m["video"] is not JsonObject found || !Sites.IsWeb(found["url"]?.GetValue<string>() ?? "")) break;
                 var address = found["url"]!.GetValue<string>();
-                downloads!.SaveVideo(address, found["type"]?.GetValue<string>() ?? "", found["title"]?.GetValue<string>() ?? "", (int)(found["height"]?.GetValue<double>() ?? 0), tabs.HeadersFor(tab, address));
+                downloads!.SaveVideo(address, found["type"]?.GetValue<string>() ?? "", found["title"]?.GetValue<string>() ?? "", (int)(found["height"]?.GetValue<double>() ?? 0), tabs.HeadersFor(tab, address), tab.Private ? tab.Core?.CookieManager : null);
                 break;
             case "saving": downloads!.Progress(Text("id"), Number("part")); break;
             case "saved": downloads!.Saved(Text("id"), m["ok"]?.GetValue<bool>() == true ? "" : Text("error")); break;
@@ -341,7 +355,26 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    void Hello() { PushSettings(); tabs!.PushState(); PushHome(); downloads!.Interrupted(); downloads.Push(); }
+    void Hello() { PushSettings(); PushUpdate(); tabs!.PushState(); PushHome(); downloads!.Interrupted(); downloads.Push(); }
+
+    void PushUpdate() => shell.Send(new() { ["type"] = "update", ["state"] = updates!.State, ["version"] = updates.Version, ["part"] = updates.Part });
+
+    /// <summary>Lädt und prüft das Update, schließt dann das Fenster. Erst danach startet der Installer (OnFormClosing).</summary>
+    async Task InstallUpdate()
+    {
+        if (!await updates!.Load()) return;
+        Close();
+        if (!IsDisposed) updates.Cancel(); // Schließen abgelehnt, etwa weil ein Download läuft.
+    }
+
+    void ImportBookmarks()
+    {
+        var (found, browsers) = ForeignBookmarks.Read();
+        var added = store.Import(found);
+        tabs!.Notice(browsers == 0 ? "Auf diesem PC wurden keine Lesezeichen aus Chrome, Edge oder Brave gefunden." : added == 0 ? "Alle Lesezeichen sind schon da." : added == 1 ? "1 Lesezeichen übernommen." : $"{added} Lesezeichen übernommen.");
+        PushHome();
+        tabs.Changed();
+    }
 
     void PushHome() => shell.Send(new()
     {
@@ -362,7 +395,7 @@ internal sealed partial class MainForm : Form
         shell.Send(new()
         {
             ["type"] = "settings", ["adblock"] = s.Adblock, ["secureDns"] = s.SecureDns, ["allowLocal"] = s.AllowLocal, ["restoreSession"] = s.RestoreSession,
-            ["saveHistory"] = s.SaveHistory, ["savePasswords"] = s.SavePasswords, ["search"] = s.Search, ["theme"] = s.Theme, ["startPage"] = s.StartPage,
+            ["saveHistory"] = s.SaveHistory, ["savePasswords"] = s.SavePasswords, ["checkUpdates"] = s.CheckUpdates, ["search"] = s.Search, ["theme"] = s.Theme, ["startPage"] = s.StartPage,
             ["engine"] = shell.EngineStatus, ["engineUpdated"] = shell.EngineUpdated, ["version"] = Application.ProductVersion.Split('+')[0]
         });
     }
@@ -386,6 +419,7 @@ internal sealed partial class MainForm : Form
                 case "restoreSession": s.RestoreSession = on; break;
                 case "saveHistory": s.SaveHistory = on; break;
                 case "savePasswords": s.SavePasswords = on; break;
+                case "checkUpdates": s.CheckUpdates = on; break;
             }
         }
         store.SettingsChanged();

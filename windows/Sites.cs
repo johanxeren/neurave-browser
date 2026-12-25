@@ -44,13 +44,16 @@ internal static partial class Sites
             if (Local().IsMatch(text) && Uri.TryCreate("http://" + text, UriKind.Absolute, out var local)) return local.AbsoluteUri;
             if (Domain().IsMatch(text) && Uri.TryCreate("https://" + text, UriKind.Absolute, out var guess)) return guess.AbsoluteUri;
         }
-        return search switch
+        return Search(text, search);
+    }
+
+    public static string Search(string text, string engine) =>
+        engine switch
         {
             "duckduckgo" => "https://duckduckgo.com/?q=",
             "startpage" => "https://www.startpage.com/do/search?q=",
             "ecosia" => "https://www.ecosia.org/search?q=",
             "bing" => "https://www.bing.com/search?q=",
             _ => "https://www.google.com/search?q="
-        } + Uri.EscapeDataString(text);
-    }
+        } + Uri.EscapeDataString(text.Length > 2000 ? text[..2000] : text);
 }

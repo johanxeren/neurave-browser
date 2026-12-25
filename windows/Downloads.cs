@@ -21,6 +21,8 @@ internal sealed class Downloads
         public int Height;
         public MediaHeaders Headers = new("", "", "");
         public CoreWebView2DownloadOperation? Page;
+        /// <summary>Cookies des Tabs, aus dem das Video stammt. Private Tabs haben eigene.</summary>
+        public CoreWebView2CookieManager? Cookies;
         public FileStream? File;
         public CancellationTokenSource? Stop;
         public string Partial => Path + ".teil";
@@ -69,14 +71,14 @@ internal sealed class Downloads
 
     // ---------- Erkannte Videos ----------
     /// <summary>kind: file, hls oder dash. Manifeste packt ein Worker der Oberfläche zu einer MP4-Datei zusammen.</summary>
-    public void SaveVideo(string url, string kind, string title, int height, MediaHeaders headers)
+    public void SaveVideo(string url, string kind, string title, int height, MediaHeaders headers, CoreWebView2CookieManager? cookies = null)
     {
         var ending = kind == "file" && Path.GetExtension(new Uri(url).AbsolutePath).ToLowerInvariant() is ".webm" or ".mkv" or ".mov" or ".m4v" ? Path.GetExtension(new Uri(url).AbsolutePath).ToLowerInvariant() : ".mp4";
         var name = string.Concat(title.Select(c => c < 32 || Path.GetInvalidFileNameChars().Contains(c) ? ' ' : c));
         name = string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         if (name.Length > 120) name = name[..120];
         name = name.Trim(' ', '.');
-        var item = new Item { Url = url, Kind = kind, Height = height, Headers = headers, Path = Free(Path.Combine(Target, (name.Length > 0 ? name : "Video") + ending)) };
+        var item = new Item { Url = url, Kind = kind, Height = height, Headers = headers, Cookies = cookies, Path = Free(Path.Combine(Target, (name.Length > 0 ? name : "Video") + ending)) };
         items.Insert(0, item);
         notice("Video wird gespeichert: " + Path.GetFileName(item.Path));
         Start(item);
@@ -101,7 +103,7 @@ internal sealed class Downloads
     {
         try
         {
-            await media.Save(item.Url, item.Headers, item.File!, (received, total) => (item.Received, item.Total) = (received, total), core.CookieManager, stop);
+            await media.Save(item.Url, item.Headers, item.File!, (received, total) => (item.Received, item.Total) = (received, total), item.Cookies ?? core.CookieManager, stop);
             Finish(item, "");
         }
         catch (Exception) when (stop.IsCancellationRequested) { }
@@ -117,7 +119,7 @@ internal sealed class Downloads
         var query = HttpUtility.ParseQueryString(uri.Query);
         CoreWebView2WebResourceResponse Answer(int status) => core.Environment.CreateWebResourceResponse(null, status, status == 200 ? "OK" : "Fehler", "");
         if (items.Find(i => i.Id == query["id"] && i.State == State.Running) is not { File: { } file } item) { e.Response = Answer(404); return; }
-        if (uri.AbsolutePath == "/load") { await media.Stream(core, e, query["u"] ?? "", item.Headers); return; }
+        if (uri.AbsolutePath == "/load") { await media.Stream(core, e, query["u"] ?? "", item.Headers, item.Cookies); return; }
         try
         {
             using var data = new MemoryStream();

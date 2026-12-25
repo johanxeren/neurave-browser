@@ -1,0 +1,26 @@
+# Ein Tag wie v1.1.0 baut den Installer und veröffentlicht ihn. Der Browser findet ihn dort als Update.
+name: Windows-Version veröffentlichen
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  installer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis ffmpeg
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: dotnet publish windows -c Release --self-contained -o dist/app -p:Version="${GITHUB_REF_NAME#v}"
+      - run: makensis -V2 -DVERSION="${GITHUB_REF_NAME#v}" windows/installer.nsi
+      - run: gh release create "$GITHUB_REF_NAME" dist/Neurave-Browser-Setup.exe --title "Neurave Browser ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

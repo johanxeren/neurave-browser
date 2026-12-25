@@ -104,7 +104,7 @@ main { flex: 1; display: flex; min-height: 0; background: var(--surface); positi
 #panel nav button { height: 32px; padding: 0 11px; border-radius: 9px; color: var(--muted); position: relative; transition: color .16s; }
 #panel nav button:hover { color: var(--text); }
 #panel nav button[aria-current=true] { color: var(--text); font-weight: 600; }
-#panel nav i { position: absolute; top: 12px; height: 32px; border-radius: 9px; background: var(--raised); transition: left .42s var(--out), width .42s var(--out); }
+#panel nav i { position: absolute; top: 12px; height: 32px; border-radius: 9px; background: var(--raised); transform-origin: left; }
 #panel .body { position: relative; overflow-y: auto; overflow-x: hidden; padding: 0 10px 20px; flex: 1; }
 .iconbutton { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--muted); flex: none; transition: background-color .16s, color .16s, scale .5s var(--spring), opacity .16s; }
 .iconbutton:hover { background: var(--hover); color: var(--text); }
@@ -155,3 +155,32 @@ main { flex: 1; display: flex; min-height: 0; background: var(--surface); positi
 #over .notice { display: flex; align-items: center; gap: 8px; padding: 2px 4px 0 8px; min-height: 38px; }
 #over .notice span { flex: 1; }
 @media (max-width: 760px) { #panel { width: 310px; } }
+
+/* Private Tabs: Die ganze Leiste taucht in die Akzentfarbe, damit man es nie übersieht. */
+body, #bar, main, #glider { transition: background-color .45s var(--out); }
+body.private { --strip: color-mix(in srgb, var(--accent) 26%, #0f1013); --surface: color-mix(in srgb, var(--accent) 9%, #17181c); --raised: color-mix(in srgb, var(--accent) 16%, #212329); --line: color-mix(in srgb, var(--accent) 24%, #2b2d34);
+  color-scheme: dark; --hover: #ffffff12; --press: #ffffff20; --text: #f1f1f4; --muted: #a9a6b8; --accent: #b29cff; --accent-soft: #b29cff1f; --on-accent: #160d33; background: var(--strip); }
+#newprivate { width: 30px; height: 30px; margin: 2px 0 0 2px; display: grid; place-items: center; border-radius: 9px; color: var(--muted); flex: none; transition: background-color .16s, color .16s, scale .5s var(--spring); }
+#newprivate:hover { background: var(--hover); color: var(--text); }
+#newprivate:active { scale: .9; transition-duration: .16s, .16s, .09s; }
+#newprivate svg { width: 15px; height: 15px; }
+.tab.private .title { font-style: italic; }
+.incognito { display: flex; flex-direction: column; align-items: center; }
+.incognito .mark { width: 88px; height: 88px; border-radius: 28px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.incognito .mark svg { width: 44px; height: 44px; stroke-width: 1.1; }
+.incognito h1 { font: 600 26px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui; letter-spacing: -.01em; margin: 24px 0 8px; }
+.incognito p { margin: 0 0 8px; max-width: 46ch; font-size: 14px; text-wrap: balance; }
+
+/* Angeheftete Tabs zeigen nur ihr Symbol. */
+.tab.pinned { width: 38px; flex: none; }
+.tab.pinned .close, .tab.pinned .title { display: none; }
+.tab.pinned .sound { position: absolute; right: 1px; top: 2px; width: 15px; height: 15px; background: var(--raised); }
+.tab.pinned .sound svg { width: 10px; height: 10px; }
+.tabmenu { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 0 0 8px; }
+.tabmenu > span { max-width: 220px; margin-right: 10px; font-weight: 600; }
+
+#menu { position: relative; }
+#menu.news::after { content: ""; position: absolute; right: 7px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); animation: news .5s var(--spring) backwards; }
+@keyframes news { from { transform: scale(0); } }
+.update .button { flex: none; }
+.update .meter { display: block; }

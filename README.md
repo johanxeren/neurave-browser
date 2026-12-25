@@ -16,6 +16,8 @@ Browser für Windows und iOS mit Videoerkennung (HLS, DASH, MP4) und Werbe-, Pop
     dotnet publish windows -c Release --self-contained -o dist/app
     makensis windows/installer.nsi
 
+Ein Tag wie `v1.1.0` startet `.github/workflows/windows.yml`: Der Installer wird gebaut und auf GitHub veröffentlicht, installierte Browser bieten ihn als Update an. Das Repository muss dafür öffentlich sein.
+
 `NeuraveBrowser.exe --selbsttest bericht.json` prüft das fertige Programm auf einem Windows-PC.
 
 ## iOS bauen

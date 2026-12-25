@@ -252,6 +252,65 @@ test('Oberfläche: Werbeschutz antwortet, Videoliste, Vorschläge, keine Fehler'
   }
 });
 
+test('Oberfläche: private Tabs, Anheften, Tab-Menü, Zoom und Updates', async () => {
+  for (const colorScheme of ['dark', 'light']) {
+    const { page, sent, push } = await bridged({ colorScheme }), problems = errors(page);
+    await serveUi(page);
+    await page.goto(ORIGIN + '/index.html');
+    await wait(() => sent.some(m => m.cmd === 'hello'), 'Oberfläche bereit');
+    const shot = async (name, options) => { await page.waitForTimeout(1100); if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${colorScheme}.png`, ...options }); };
+    const last = cmd => sent.findLast(m => m.cmd === cmd);
+    await push({ type: 'settings', adblock: true, engine: 'ready', theme: 'system', version: '1.1.0', checkUpdates: true });
+    const tab = { icon: '', loading: false, blocked: 0, zoom: 100 };
+    const a = { ...tab, id: 'a', url: 'https://a.example/', title: 'Nachrichten' }, b = { ...tab, id: 'b', url: 'https://b.example/', title: 'Filmabend', audible: true }, p = { ...tab, id: 'p', url: '', title: '', private: true };
+    const show = (tabs, active) => push({ type: 'state', tabs, active, ads: true });
+    await show([a, b], 'b');
+
+    await page.click('#newprivate');
+    assert.ok(last('private'));
+    await show([a, b, p], 'p');
+    assert.match(await page.textContent('#home'), /Verlauf, Cookies und Anmeldungen verschwinden/);
+    assert.equal(await page.evaluate(() => document.body.classList.contains('private')), true);
+    await shot('privat');
+    await show([a, b], 'b');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('private')), false);
+    assert.doesNotMatch(await page.textContent('#home'), /Privater Tab/);
+
+    await page.locator('.tab').nth(1).click({ button: 'right' });
+    await wait(() => sent.filter(m => m.cmd === 'place').at(-1).cover > 30, 'Menü verdeckt die Seite');
+    assert.deepEqual(await page.locator('.tabmenu .button').allTextContents(), ['Anheften', 'Duplizieren', 'Stummschalten', 'Andere schließen']);
+    await shot('tabmenue');
+    await page.click('.tabmenu .button');
+    assert.equal(last('pin').tab, 'b');
+    await wait(() => sent.filter(m => m.cmd === 'place').at(-1).cover === 0, 'Menü zu');
+    await show([{ ...b, pinned: true, zoom: 125 }, a], 'b');
+    await wait(() => page.evaluate(() => { const g = glider.getBoundingClientRect(), t = document.querySelector('.tab.pinned').getBoundingClientRect(); return t.width === 38 && Math.abs(g.width - 38) < 1 && Math.abs(g.left - t.left) < 1; }), 'Angehefteter Tab ist schmal');
+    assert.equal(await page.textContent('#zoom'), '125 %');
+    await page.click('#zoom');
+    assert.equal(last('zoom').by, 0);
+    await page.locator('.tab').first().click({ button: 'right' });
+    await page.keyboard.press('Escape');
+    await wait(async () => !(await page.isVisible('#over')), 'Menü per Escape zu');
+
+    await push({ type: 'update', state: 'available', version: '1.2.0', part: 0 });
+    assert.match(await page.textContent('#over'), /Version 1\.2\.0 ist da/);
+    await shot('update');
+    await page.click('#over .button');
+    assert.equal(last('update').action, 'install');
+    await push({ type: 'update', state: 'loading', version: '1.2.0', part: 0.4 });
+    assert.match(await page.textContent('.update'), /wird geladen, 40 %/);
+    await page.locator('.update').scrollIntoViewIfNeeded();
+    await shot('update-laden');
+    await push({ type: 'update', state: 'none', version: '', part: 0 });
+    await page.click('.update .button');
+    assert.equal(last('update').action, undefined);
+    await page.getByRole('button', { name: 'Übernehmen' }).click();
+    assert.ok(last('import'));
+    assert.deepEqual(problems, []);
+    await page.close();
+  }
+});
+
 for (const [type, url] of [['hls', 'https://cdn.example/clips/master.m3u8'], ['hls', 'https://alt.example/moved.m3u8'], ['dash', 'https://cdn.example/clips/film.mpd'], ['file', 'https://cdn.example/clips/film.mp4']])
   test('Player spielt und springt: ' + type + ' ' + url, async () => {
     const { page, sent, push } = await bridged();
@@ -303,6 +362,35 @@ test('Player: Bedienung per Maus und Tastatur, blendet sich beim Zusehen aus', a
   assert.equal(await page.evaluate('video.muted'), true);
   await page.evaluate('video.loop = true; document.activeElement.blur()'); await page.mouse.move(640, 250);
   await wait(() => page.evaluate("document.body.classList.contains('idle')"), 'Bedienung ausgeblendet');
+  assert.deepEqual(problems, []);
+  await page.close();
+});
+
+test('Bewegung läuft auf der Grafikkarte und bricht auch bei beschäftigter Oberfläche nicht ab', async () => {
+  const { page, sent, push } = await bridged(), problems = errors(page);
+  await serveUi(page);
+  await page.goto(ORIGIN + '/index.html');
+  await wait(() => sent.some(m => m.cmd === 'hello'), 'Oberfläche bereit');
+  const tab = id => ({ id, url: `https://${id}.example/`, title: 'Tab ' + id, icon: '', loading: false, blocked: 3 }), show = (ids, active, extra) => push({ type: 'state', active, ads: true, tabs: ids.map(id => ({ ...tab(id), ...extra })) });
+  await push({ type: 'settings', adblock: true, engine: 'ready' });
+  await show(['a', 'b', 'c'], 'a');
+  await page.waitForTimeout(700);
+
+  const cdp = await page.context().newCDPSession(page), failed = new Map();
+  let ran = 0;
+  cdp.on('Tracing.dataCollected', ({ value }) => { for (const e of value) if (e.name === 'Animation') { if (e.ph === 'b') ran++; if (e.args?.data?.compositeFailed) for (const name of e.args.data.unsupportedProperties?.length ? e.args.data.unsupportedProperties : ['Grund ' + e.args.data.compositeFailed]) failed.set(name, (failed.get(name) || 0) + 1); } });
+  const finished = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve));
+  await cdp.send('Tracing.start', { categories: 'blink.animations,devtools.timeline', transferMode: 'ReportEvents' });
+  await show(['a', 'b', 'c', 'd'], 'd'); await page.waitForTimeout(250);
+  await show(['a', 'c', 'd'], 'c'); await page.waitForTimeout(250);
+  await page.hover('#reload'); await page.hover('#menu'); await page.click('#menu'); await page.waitForTimeout(300);
+  await page.click('#panel nav button[name=settings]'); await page.waitForTimeout(300);
+  await push({ type: 'notice', text: 'Hinweis' }); await page.waitForTimeout(300);
+  await page.click('#menu'); await page.waitForTimeout(250);
+  await cdp.send('Tracing.end'); await finished;
+  if (process.env.DEBUG) console.log('Bewegungen', ran, 'nicht auf der Grafikkarte:', [...failed]);
+  assert.ok(ran > 30, 'Bewegungen aufgezeichnet: ' + ran);
+  for (const name of ['transform', 'translate', 'scale', 'rotate', 'opacity', 'width', 'left', 'height']) assert.equal(failed.get(name) || 0, 0, name);
   assert.deepEqual(problems, []);
   await page.close();
 });

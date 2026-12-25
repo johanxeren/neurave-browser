@@ -11,6 +11,7 @@ internal sealed class Settings
     public bool RestoreSession { get; set; } = true;
     public bool SaveHistory { get; set; } = true;
     public bool SavePasswords { get; set; }
+    public bool CheckUpdates { get; set; } = true;
     public string Search { get; set; } = "google";
     /// <summary>google oder own (eigene Startseite mit Lesezeichen).</summary>
     public string StartPage { get; set; } = "google";
@@ -18,6 +19,8 @@ internal sealed class Settings
     public string Theme { get; set; } = "system";
     public HashSet<string> AdsAllowed { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> PopupsAllowed { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Zoom je Host, nur Abweichungen von 100 %.</summary>
+    public Dictionary<string, double> Zoom { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 internal sealed record Bookmark(string Url, string Title, DateTimeOffset Added);
 internal sealed class Visit
@@ -27,7 +30,7 @@ internal sealed class Visit
     public DateTimeOffset Last { get; set; }
     public int Count { get; set; }
 }
-internal sealed record SavedTab(string Url, string Title);
+internal sealed record SavedTab(string Url, string Title, bool Pinned = false);
 internal sealed class Session
 {
     public List<SavedTab> Tabs { get; set; } = [];
@@ -57,6 +60,7 @@ internal sealed class Store : IDisposable
         Settings = Load<Settings>("settings") ?? new();
         Settings.AdsAllowed = new(Settings.AdsAllowed, StringComparer.OrdinalIgnoreCase);
         Settings.PopupsAllowed = new(Settings.PopupsAllowed, StringComparer.OrdinalIgnoreCase);
+        Settings.Zoom = new(Settings.Zoom, StringComparer.OrdinalIgnoreCase);
         Bookmarks = Load<List<Bookmark>>("bookmarks") ?? [];
         Session = Load<Session>("session") ?? new();
         visits = [];
@@ -112,6 +116,16 @@ internal sealed class Store : IDisposable
     {
         if (Bookmarks.RemoveAll(b => b.Url == url) == 0) Bookmarks.Add(new(url, title.Length > 0 ? title : url, DateTimeOffset.Now));
         Mark("bookmarks");
+    }
+
+    /// <summary>Fügt fremde Lesezeichen hinzu und lässt schon vorhandene aus. Gibt die Zahl der neuen zurück.</summary>
+    public int Import(IEnumerable<(string url, string title)> found)
+    {
+        var known = Bookmarks.Select(b => b.Url).ToHashSet();
+        var before = Bookmarks.Count;
+        foreach (var (url, title) in found) if (known.Add(url)) Bookmarks.Add(new(url, title.Length > 0 ? title : url, DateTimeOffset.Now));
+        if (Bookmarks.Count > before) Mark("bookmarks");
+        return Bookmarks.Count - before;
     }
 
     public void Visited(string url, string title)

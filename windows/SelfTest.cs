@@ -54,6 +54,15 @@ internal static class SelfTest
         return failed;
     }
 
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+    static extern int GetDeviceCaps(IntPtr device, int index);
+    static int RefreshRate(Control control)
+    {
+        using var g = control.CreateGraphics();
+        var device = g.GetHdc();
+        try { return Math.Max(30, GetDeviceCaps(device, 116)); } finally { g.ReleaseHdc(device); }
+    }
+
     static async Task Steps(MainForm form, int port, List<JsonObject> sent, JsonArray trace, string pictures, Func<string, Func<Task<bool>>, Task> check)
     {
         // Echte Domainnamen, weil allgemeine Ausblendregeln für reine IP-Adressen nicht gelten.
@@ -138,6 +147,14 @@ internal static class SelfTest
         await Ui("togglePanel('downloads')");
         await Picture("downloads");
 
+        // Bildrate, während sich die Oberfläche bewegt. Es soll jedes Bild des Monitors genutzt werden.
+        var hertz = RefreshRate(form);
+        await Ui("window.bilder=0;(()=>{const start=performance.now();let n=0;const tick=now=>{n++;if(now-start<1500)requestAnimationFrame(tick);else window.bilder=Math.round(n*1000/(now-start))};requestAnimationFrame(tick)})()");
+        foreach (var name in new[] { "settings", "history", "bookmarks", "downloads" }) { await Ui($"togglePanel('{name}')"); await Task.Delay(330); }
+        for (var i = 0; i < 20 && await Ui("window.bilder") is "0"; i++) await Task.Delay(100);
+        var bilder = await Ui("window.bilder");
+        await check($"Bildrate der Oberfläche: {bilder} von {hertz} Bildern je Sekunde", () => Is(int.TryParse(bilder, out var n) && n >= hertz * 9 / 10));
+
         await tabs.Play(from, new() { ["url"] = site + "film.mp4", ["type"] = "file", ["title"] = "Test" });
         await check("Eigener Player spielt", async () => await Js("document.getElementById('video').currentTime > 0.3") == "true");
         await Picture("player");
@@ -162,6 +179,42 @@ internal static class SelfTest
 
         await tabs.Open(site + "leer");
         await check("Zweiter Tab lädt", async () => await Js("document.title") == "\"Leer\"");
+
+        // Zoom gilt je Seite und übersteht ein Neuladen.
+        tabs.ZoomBy(tabs.Active!, 1);
+        tabs.Active!.Core!.Reload();
+        await Task.Delay(1000);
+        await check("Zoom bleibt nach dem Neuladen", () => Is(tabs.Active!.View!.ZoomFactor is > 1.09 and < 1.11 && form.Data.Settings.Zoom.ContainsKey("selbsttest.example")));
+        await tabs.Go(tabs.Active, other + "leer");
+        await check("Andere Seite bleibt bei 100 %", () => Is(tabs.Active!.Url == other + "leer" && tabs.Active.View!.ZoomFactor is > .99 and < 1.01));
+        await tabs.Go(tabs.Active, site + "leer");
+        await check("Zoom kommt auf der Seite zurück", () => Is(tabs.Active!.View!.ZoomFactor is > 1.09 and < 1.11));
+        tabs.ZoomBy(tabs.Active!, 0);
+        await check("Zoom zurückgesetzt", () => Is(tabs.Active!.View!.ZoomFactor is > .99 and < 1.01 && form.Data.Settings.Zoom.Count == 0));
+
+        var pinned = tabs.Active!;
+        tabs.Pin(pinned);
+        await check("Angehefteter Tab steht vorn und wird gemerkt", () => Is(tabs.All[0] == pinned && form.Data.Session.Tabs is [{ Pinned: true }, ..]));
+
+        // Private Tabs: eigene Cookies, kein Verlauf, keine Sitzung, nach dem Schließen ist alles weg.
+        await Js("document.cookie='normal=1;max-age=600'");
+        await Ui("document.getElementById('newprivate').click()");
+        await check("Privater Tab geöffnet", async () => tabs.Active is { Private: true } && await Ui("document.body.classList.contains('private')") == "true");
+        await Picture("privat");
+        await tabs.Go(tabs.Active, site + "privat");
+        await check("Privater Tab lädt ohne normale Cookies", async () => await Js("document.title + document.cookie") == "\"Privat\"");
+        await Js("document.cookie='geheim=1;max-age=600'");
+        await check("Privates Cookie gesetzt", async () => await Js("document.cookie") == "\"geheim=1\"");
+        await Task.Delay(500);
+        await check("Privater Tab hinterlässt keinen Verlauf", () => Is(!form.Data.History("", 100).Any(v => v.Url.EndsWith("/privat")) && !form.Data.Session.Tabs.Any(t => t.Url.EndsWith("/privat"))));
+        tabs.Close(tabs.Active!);
+        await Task.Delay(1500);
+        await tabs.Open(site + "privat", hidden: true);
+        await check("Private Cookies sind nach dem Schließen weg", async () => await Js("document.title + document.cookie") == "\"Privat\"");
+        tabs.Close(tabs.Active!);
+        await tabs.Activate(pinned);
+        await check("Normaler Tab behält seine Cookies", async () => (await Js("document.cookie")).Contains("normal=1"));
+
         form.Data.Settings.AllowLocal = false;
         await check("Zugriff auf diesen PC gesperrt", async () => await Js($"(()=>{{fetch('{site}film.m3u8?'+Math.random()).then(r=>window.zugriff=r.status,()=>window.zugriff=0);return window.zugriff??null}})()") is "502" or "0");
     }
@@ -215,6 +268,7 @@ internal static class SelfTest
                     "/rahmen" => ("text/html", "<!doctype html><script>fetch('/getarnt').then(r=>r.text());fetch('/film.m3u8')</script>"u8.ToArray()),
                     "/leer" => ("text/html", "<!doctype html><script>window.regeln=!!window.__nbRules</script><title>Leer</title>"u8.ToArray()),
                     "/fokus" => ("text/html", "<!doctype html><title>Fokus</title><input autofocus><script>const i=document.querySelector('input');for(const t of [0,100,300,600])setTimeout(()=>i.focus(),t)</script>"u8.ToArray()),
+                    "/privat" => ("text/html", "<!doctype html><title>Privat</title>"u8.ToArray()),
                     "/getarnt" => ("text/plain", Encoding.UTF8.GetBytes(Manifest)),
                     "/film.m3u8" => ("application/vnd.apple.mpegurl", Encoding.UTF8.GetBytes(Manifest)),
                     "/ganz.m3u8" => ("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:1,\nfilm.mp4\n#EXT-X-ENDLIST\n"u8.ToArray()),

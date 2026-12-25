@@ -22,7 +22,10 @@ internal sealed class Tab
     public ulong Navigation;
     /// <summary>Die Seite hat ihre Adresse selbst geändert (etwa YouTube) und steht noch nicht im Verlauf.</summary>
     public bool Moved, IntentBackground;
-    public bool Loading, Audible, Muted, Player;
+    public bool Loading, Audible, Muted, Player, Pinned;
+    /// <summary>Private Tabs teilen sich ein Profil, das mit dem letzten von ihnen verschwindet, und hinterlassen nichts auf dem PC.</summary>
+    public bool Private;
+    public double Zoom = 1;
     public int Blocked;
     public JsonObject? Video;
     public MediaHeaders Headers = new("", "", "");
@@ -52,6 +55,9 @@ internal sealed class Tabs : IDisposable
     readonly HashSet<string> adHosts;
     readonly List<Tab> tabs = [];
     readonly Stack<SavedTab> closed = new();
+    /// <summary>In privaten Tabs umgeschaltete Hosts (Werbung, Popups) und deren Zoom. Wird nie gespeichert.</summary>
+    readonly HashSet<string> privateAds = new(StringComparer.OrdinalIgnoreCase), privatePopups = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, double> privateZoom = new(StringComparer.OrdinalIgnoreCase);
     readonly System.Windows.Forms.Timer push = new() { Interval = 60 }, sleep = new() { Interval = 60_000 };
     Rectangle area;
     int cover;
@@ -100,14 +106,14 @@ internal sealed class Tabs : IDisposable
 
     public void Restore(Session session)
     {
-        foreach (var saved in session.Tabs.Where(s => Sites.IsWeb(s.Url))) tabs.Add(new Tab { Url = saved.Url, Title = saved.Title, Icon = IconOf(saved.Url) });
+        foreach (var saved in session.Tabs.Where(s => Sites.IsWeb(s.Url))) tabs.Add(new Tab { Url = saved.Url, Title = saved.Title, Icon = IconOf(saved.Url), Pinned = saved.Pinned });
         if (tabs.Count > 0) _ = Activate(tabs[Math.Clamp(session.Active, 0, tabs.Count - 1)]);
     }
 
-    public async Task<Tab> Open(string? url, bool activate = true, Tab? after = null, bool typing = false)
+    public async Task<Tab> Open(string? url, bool activate = true, Tab? after = null, bool typing = false, bool? hidden = null)
     {
-        var tab = new Tab { Opener = after, TypingUntil = typing ? Environment.TickCount64 + 10_000 : 0 };
-        tabs.Insert(after != null && tabs.Contains(after) ? tabs.IndexOf(after) + 1 : tabs.Count, tab);
+        var tab = new Tab { Private = hidden ?? after?.Private ?? false, Opener = after, TypingUntil = typing ? Environment.TickCount64 + 10_000 : 0 };
+        tabs.Insert(after != null && tabs.Contains(after) ? Behind(after) : tabs.Count, tab);
         if (url != null) (tab.Url, tab.Loading) = (url, true);
         if (activate) await Activate(tab); else if (url != null) await Ensure(tab, true);
         Changed();
@@ -124,7 +130,9 @@ internal sealed class Tabs : IDisposable
             if (tab == Active && tab.Typing) { if (MouseDown()) tab.TypingUntil = 0; else KeepTyping?.Invoke(); }
         };
         panel.Controls.Add(view);
-        await view.EnsureCoreWebView2Async(environment);
+        CoreWebView2ControllerOptions? options = null;
+        if (tab.Private) { options = environment.CreateCoreWebView2ControllerOptions(); options.IsInPrivateModeEnabled = true; }
+        await view.EnsureCoreWebView2Async(environment, options);
         if (!tabs.Contains(tab)) return;
         await Setup(tab, view);
         if (navigate && tab.Url.Length > 0) Navigate(tab, tab.Url);
@@ -165,23 +173,35 @@ internal sealed class Tabs : IDisposable
     {
         var index = tabs.IndexOf(tab);
         if (index < 0) return;
-        if (tab.Url.Length > 0 && !tab.Player) closed.Push(new(tab.Url, tab.Title));
+        if (tab is { Url.Length: > 0, Player: false, Private: false }) closed.Push(new(tab.Url, tab.Title));
         tabs.RemoveAt(index);
         if (tab == Active) { Active = null; if (pageFullscreen) SetFullscreen(false); }
         if (tab.View != null) { panel.Controls.Remove(tab.View); tab.View.Dispose(); }
+        if (tab.Private && !tabs.Any(t => t.Private)) { privateAds.Clear(); privatePopups.Clear(); privateZoom.Clear(); }
         shell.Send(new() { ["type"] = "tab.closed", ["tab"] = tab.Id });
         if (tabs.Count == 0) _ = Open(store.Settings.HomeUrl); else if (Active == null) _ = Activate(tab.Opener is { } opener && tabs.Contains(opener) ? opener : tabs[Math.Min(index, tabs.Count - 1)]);
         Changed();
     }
 
     public void Reopen() { if (closed.TryPop(out var last)) _ = Open(last.Url); }
-    public void Move(Tab tab, int index) { tabs.Remove(tab); tabs.Insert(Math.Clamp(index, 0, tabs.Count), tab); Changed(); }
+    int Pins => tabs.Count(t => t.Pinned);
+    /// <summary>Platz direkt hinter einem Tab, aber nie zwischen den angehefteten.</summary>
+    int Behind(Tab tab) => Math.Max(tabs.IndexOf(tab) + 1, Pins);
+    /// <summary>Angeheftete Tabs bleiben vorn, alle anderen dahinter.</summary>
+    public void Move(Tab tab, int index)
+    {
+        if (!tabs.Remove(tab)) return;
+        tabs.Insert(tab.Pinned ? Math.Clamp(index, 0, Pins) : Math.Clamp(index, Pins, tabs.Count), tab);
+        Changed();
+    }
+    public void Pin(Tab tab) { if (tab.Player || tab.Private) return; tab.Pinned = !tab.Pinned; Move(tab, tab.Pinned ? int.MaxValue : 0); }
+    public void CloseOthers(Tab keep) { foreach (var t in tabs.Where(t => t != keep && !t.Pinned).ToList()) Close(t); if (Active != keep) _ = Activate(keep); }
     public void Step(int by) { if (Active != null && tabs.Count > 1) _ = Activate(tabs[(tabs.IndexOf(Active) + by + tabs.Count) % tabs.Count]); }
     public void ActivateAt(int index) { if (tabs.Count > 0) _ = Activate(tabs[Math.Min(index, tabs.Count - 1)]); }
 
     public async Task Go(Tab? tab, string url)
     {
-        if (tab == null || tab.Player) { await Open(url); return; }
+        if (tab == null || tab.Player) { await Open(url, hidden: tab?.Private); return; }
         (tab.Url, tab.Loading, tab.Navigation, tab.TypingUntil) = (url, true, 0, 0);
         if (tab.View == null) await Ensure(tab, true); else Navigate(tab, url);
         Arrange();
@@ -193,7 +213,7 @@ internal sealed class Tabs : IDisposable
     {
         tab.Target = url;
         // Vor dem Laden anmelden, dann gelten die Regeln sicher ab dem ersten Skript.
-        if (Guarded(url) && Sites.IsWeb(url)) await Task.WhenAny(Prepare(tab, url).Ids, Task.Delay(2000));
+        if (Guarded(tab, url) && Sites.IsWeb(url)) await Task.WhenAny(Prepare(tab, url).Ids, Task.Delay(2000));
         if (tab.Target != url || !tabs.Contains(tab)) return; // Inzwischen eine neue Eingabe.
         tab.Url = url;
         try { tab.Core?.Navigate(url); }
@@ -205,8 +225,8 @@ internal sealed class Tabs : IDisposable
     public async Task Play(Tab from, JsonObject video)
     {
         var url = video["url"]!.GetValue<string>();
-        var tab = new Tab { Player = true, Video = video, Url = Shell.Origin + "/player.html", Title = "Player: " + video["title"]?.GetValue<string>(), Loading = true, Headers = HeadersFor(from, url), Opener = from };
-        tabs.Insert(Math.Max(0, tabs.IndexOf(from)) + 1, tab);
+        var tab = new Tab { Player = true, Private = from.Private, Video = video, Url = Shell.Origin + "/player.html", Title = "Player: " + video["title"]?.GetValue<string>(), Loading = true, Headers = HeadersFor(from, url), Opener = from };
+        tabs.Insert(Behind(from), tab);
         await Activate(tab);
     }
 
@@ -222,15 +242,18 @@ internal sealed class Tabs : IDisposable
         var core = view.CoreWebView2;
         var s = core.Settings;
         s.AreHostObjectsAllowed = false;
-        s.IsPasswordAutosaveEnabled = store.Settings.SavePasswords;
-        s.IsGeneralAutofillEnabled = store.Settings.SavePasswords;
+        s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = store.Settings.SavePasswords && !tab.Private;
+        view.ZoomFactorChanged += (_, _) => OnZoom(tab, view);
         view.KeyDown += (_, e) => Key?.Invoke(e);
-        core.DocumentTitleChanged += (_, _) => 
+        core.DocumentTitleChanged += (_, _) =>
         {
             if (tab.Player) return;
             tab.Title = core.DocumentTitle;
-            if (tab.Moved) { tab.Moved = false; store.Visited(tab.Url, tab.Title); }
-            store.Retitle(tab.Url, tab.Title);
+            if (!tab.Private)
+            {
+                if (tab.Moved) { tab.Moved = false; store.Visited(tab.Url, tab.Title); }
+                store.Retitle(tab.Url, tab.Title);
+            }
             Changed();
         };
         core.ContainsFullScreenElementChanged += (_, _) => { if (tab == Active) SetFullscreen(core.ContainsFullScreenElement); };
@@ -267,6 +290,7 @@ internal sealed class Tabs : IDisposable
         core.ContextMenuRequested += (_, e) =>
         {
             if (e.ContextMenuTarget is { HasLinkUri: true } target) (tab.Intent, tab.IntentUntil, tab.IntentBackground) = (target.LinkUri, Environment.TickCount64 + 30_000, false);
+            AddMenu(tab, e);
         };
         core.LaunchingExternalUriScheme += (_, e) =>
         {
@@ -287,12 +311,13 @@ internal sealed class Tabs : IDisposable
         core.ContentLoading += (_, e) =>
         {
             (tab.Blocked, tab.BlockedPopup) = (0, "");
+            ShowZoom(tab);
             tab.Media.Clear();
             tab.Manifests.Clear();
             shell.Send(new() { ["type"] = "media.clear", ["tab"] = tab.Id });
-            if (!e.IsErrorPage && Sites.IsWeb(core.Source)) { store.Visited(core.Source, ""); _ = Style(tab, tab.Url, core.ExecuteScriptAsync); }
+            if (!e.IsErrorPage && Sites.IsWeb(core.Source)) { if (!tab.Private) store.Visited(core.Source, ""); _ = Style(tab, tab.Url, core.ExecuteScriptAsync); }
         };
-        core.FaviconChanged += async (_, _) => await SaveIcon(tab, core);
+        core.FaviconChanged += async (_, _) => { if (!tab.Private) await SaveIcon(tab, core); };
         core.WebMessageReceived += (_, e) => OnScript(tab, e, core.ExecuteScriptAsync, core.Source);
         core.FrameCreated += (_, e) => OnFrame(tab, e.Frame);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
@@ -340,8 +365,21 @@ internal sealed class Tabs : IDisposable
     }
 
     // ---------- Werbeschutz ----------
-    bool Protected(Tab tab) => Guarded(tab.Url);
-    bool Guarded(string url) => store.Settings.Adblock && !store.Settings.AdsAllowed.Contains(Sites.Host(url));
+    bool Protected(Tab tab) => Guarded(tab, tab.Url);
+    bool Guarded(Tab tab, string url) => store.Settings.Adblock && !AdsAllowed(tab, Sites.Host(url));
+    bool AdsAllowed(Tab tab, string host) => store.Settings.AdsAllowed.Contains(host) != (tab.Private && privateAds.Contains(host));
+    bool PopupsAllowed(Tab tab, string host) => store.Settings.PopupsAllowed.Contains(host) != (tab.Private && privatePopups.Contains(host));
+
+    /// <summary>Schaltet Werbung oder Popups für die Seite um. In privaten Tabs gilt das nur, bis sie geschlossen sind.</summary>
+    public void ToggleSite(Tab tab, bool ads)
+    {
+        if (Sites.Host(tab.Url) is not { Length: > 0 } host) return;
+        var set = tab.Private ? ads ? privateAds : privatePopups : ads ? store.Settings.AdsAllowed : store.Settings.PopupsAllowed;
+        if (!set.Remove(host)) set.Add(host);
+        if (!tab.Private) store.SettingsChanged();
+        Changed();
+        if (ads) tab.Core?.Reload();
+    }
 
     static string Kind(CoreWebView2WebResourceContext c) => c switch
     {
@@ -474,7 +512,7 @@ internal sealed class Tabs : IDisposable
         }
         tab.Pending = url;
         tab.Loading = true;
-        if (!Guarded(url)) Forget(tab); else if (Sites.IsWeb(url)) Prepare(tab, url);
+        if (!Guarded(tab, url)) Forget(tab); else if (Sites.IsWeb(url)) Prepare(tab, url);
         Changed();
     }
 
@@ -494,7 +532,7 @@ internal sealed class Tabs : IDisposable
         {
             var url = e.Uri;
             var web = Sites.IsWeb(url);
-            var allowed = store.Settings.PopupsAllowed.Contains(Sites.Host(tab.Url));
+            var allowed = PopupsAllowed(tab, Sites.Host(tab.Url));
             var intended = Wanted(tab, url);
             var open = allowed || e.IsUserInitiated && web && (intended || Sites.IsLogin(url) || Sites.Site(url) == Sites.Site(tab.Url));
             if (open && web && !allowed && !intended && Protected(tab)) open = !IsAd(url);
@@ -506,8 +544,8 @@ internal sealed class Tabs : IDisposable
                 Changed();
                 return;
             }
-            var created = new Tab { Url = web ? url : "", Loading = true, Opener = tab };
-            tabs.Insert(tabs.IndexOf(tab) + 1, created);
+            var created = new Tab { Url = web ? url : "", Loading = true, Opener = tab, Private = tab.Private };
+            tabs.Insert(Behind(tab), created);
             await Ensure(created, false);
             e.NewWindow = created.Core;
             // Mittelklick und Strg+Klick öffnen im Hintergrund.
@@ -522,6 +560,67 @@ internal sealed class Tabs : IDisposable
         if (tab.BlockedPopup.Length == 0) return;
         _ = Open(tab.BlockedPopup, true, tab);
         tab.BlockedPopup = "";
+        Changed();
+    }
+
+    // ---------- Rechtsklick und Zoom ----------
+    void AddMenu(Tab tab, CoreWebView2ContextMenuRequestedEventArgs e)
+    {
+        var place = 0;
+        void Add(string label, Action run)
+        {
+            var item = environment.CreateContextMenuItem(label.Replace("&", "&&"), null, CoreWebView2ContextMenuItemKind.Command);
+            // Erst nach dem Ereignis ausführen, wie bei den Tasten.
+            item.CustomItemSelected += (_, _) => owner.BeginInvoke(run);
+            e.MenuItems.Insert(place++, item);
+        }
+        var target = e.ContextMenuTarget;
+        if (target.HasLinkUri && Sites.IsWeb(target.LinkUri))
+        {
+            var link = target.LinkUri;
+            Add("Link in neuem Tab öffnen", () => _ = Open(link, false, tab));
+            if (!tab.Private) Add("Link privat öffnen", () => _ = Open(link, true, tab, hidden: true));
+        }
+        if (target.HasSelection && string.Join(' ', target.SelectionText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) is { Length: > 0 } text)
+            Add($"Nach „{(text.Length > 30 ? text[..30] + "…" : text)}“ suchen", () => _ = Open(Sites.Search(text, store.Settings.Search), true, tab));
+        if (place > 0 && e.MenuItems.Count > place) e.MenuItems.Insert(place, environment.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));
+    }
+
+    static readonly double[] ZoomSteps = [.25, .33, .5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+    Dictionary<string, double> Zooms(Tab tab) => tab.Private ? privateZoom : store.Settings.Zoom;
+
+    /// <summary>by: 1 größer, -1 kleiner, 0 zurück auf 100 %.</summary>
+    public void ZoomBy(Tab tab, int by)
+    {
+        if (tab.View == null || tab.Player) return;
+        KeepZoom(tab, by == 0 ? 1 : by > 0 ? ZoomSteps.FirstOrDefault(z => z > tab.Zoom + .01, 5) : ZoomSteps.LastOrDefault(z => z < tab.Zoom - .01, .25));
+        ShowZoom(tab);
+    }
+
+    /// <summary>Strg+Mausrad ändert den Zoom direkt in WebView2. Beim Laden setzt WebView2 ihn selbst zurück, das zählt nicht.</summary>
+    void OnZoom(Tab tab, WebView2 view)
+    {
+        if (tab.Player || tab.Loading || Math.Abs(view.ZoomFactor - tab.Zoom) < .005) return;
+        KeepZoom(tab, view.ZoomFactor);
+    }
+
+    void KeepZoom(Tab tab, double zoom)
+    {
+        tab.Zoom = zoom;
+        if (Sites.Host(tab.Url) is { Length: > 0 } host)
+        {
+            if (Math.Abs(zoom - 1) < .005) Zooms(tab).Remove(host); else Zooms(tab)[host] = zoom;
+            if (!tab.Private) store.SettingsChanged();
+            foreach (var t in tabs.Where(t => t != tab && t.Private == tab.Private && string.Equals(Sites.Host(t.Url), host, StringComparison.OrdinalIgnoreCase))) ShowZoom(t);
+        }
+        Changed();
+    }
+
+    void ShowZoom(Tab tab)
+    {
+        if (tab.Player || tab.View is not { CoreWebView2: not null } view) return;
+        tab.Zoom = Math.Clamp(Zooms(tab).GetValueOrDefault(Sites.Host(view.CoreWebView2.Source), 1), .25, 5);
+        if (Math.Abs(view.ZoomFactor - tab.Zoom) >= .005) view.ZoomFactor = tab.Zoom;
         Changed();
     }
 
@@ -630,7 +729,8 @@ internal sealed class Tabs : IDisposable
             {
                 ["id"] = t.Id, ["url"] = t.Player ? "" : t.Url, ["title"] = t.Title, ["icon"] = t.Icon, ["loading"] = t.Loading, ["blocked"] = t.Blocked, ["player"] = t.Player,
                 ["back"] = t.Core?.CanGoBack == true, ["forward"] = t.Core?.CanGoForward == true, ["audible"] = t.Audible, ["muted"] = t.Muted,
-                ["popup"] = t.BlockedPopup.Length > 0, ["asleep"] = t.View == null && t.Url.Length > 0
+                ["popup"] = t.BlockedPopup.Length > 0, ["asleep"] = t.View == null && t.Url.Length > 0,
+                ["pinned"] = t.Pinned, ["private"] = t.Private, ["zoom"] = Math.Round(t.Zoom * 100)
             });
         owner.Text = Active is { Title.Length: > 0 } named ? named.Title + " – Neurave Browser" : "Neurave Browser";
         var url = Active is { Player: false } a ? a.Url : "";
@@ -638,10 +738,10 @@ internal sealed class Tabs : IDisposable
         shell.Send(new()
         {
             ["type"] = "state", ["tabs"] = list, ["active"] = Active?.Id, ["bookmarked"] = store.IsBookmarked(url), ["dns"] = proxy.Mode, ["maximized"] = owner is Form { WindowState: FormWindowState.Maximized },
-            ["ads"] = !store.Settings.AdsAllowed.Contains(host), ["popups"] = store.Settings.PopupsAllowed.Contains(host)
+            ["ads"] = Active == null || !AdsAllowed(Active, host), ["popups"] = Active != null && PopupsAllowed(Active, host)
         });
-        var saved = tabs.Where(t => !t.Player && Sites.IsWeb(t.Url)).ToList();
-        store.SetSession(new() { Tabs = [.. saved.Select(t => new SavedTab(t.Url, t.Title))], Active = Active == null ? 0 : Math.Max(0, saved.IndexOf(Active)), Window = store.Session.Window, Maximized = store.Session.Maximized });
+        var saved = tabs.Where(t => !t.Player && !t.Private && Sites.IsWeb(t.Url)).ToList();
+        store.SetSession(new() { Tabs = [.. saved.Select(t => new SavedTab(t.Url, t.Title, t.Pinned))], Active = Active == null ? 0 : Math.Max(0, saved.IndexOf(Active)), Window = store.Session.Window, Maximized = store.Session.Maximized });
     }
 
     /// <summary>Der Browserkern ist abgestürzt. Die Tabs nicht mehr anfassen, sonst folgt eine Ausnahme auf die andere.</summary>
@@ -649,8 +749,8 @@ internal sealed class Tabs : IDisposable
 
     public void ApplySettings()
     {
-        foreach (var core in tabs.Select(t => t.Core).OfType<CoreWebView2>())
-            core.Settings.IsPasswordAutosaveEnabled = core.Settings.IsGeneralAutofillEnabled = store.Settings.SavePasswords;
+        foreach (var t in tabs)
+            if (t.Core is { } core) core.Settings.IsPasswordAutosaveEnabled = core.Settings.IsGeneralAutofillEnabled = store.Settings.SavePasswords && !t.Private;
     }
 
     public void Dispose()
