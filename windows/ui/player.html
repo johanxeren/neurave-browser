@@ -3,19 +3,38 @@
 <head>
 <meta charset="utf-8">
 <title>Player</title>
+<link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="player.css">
 </head>
 <body>
-<video id="video" controls autoplay playsinline></video>
+<video id="video" autoplay playsinline></video>
+<div id="wait" hidden></div>
+<div id="bezel" aria-hidden="true"></div>
+<div id="head"><span id="name" class="ellipsis"></span></div>
 <div id="tools" hidden>
-  <label id="qualityBox">Qualität <select id="quality"></select></label>
-  <label id="audioBox">Ton <select id="audio"></select></label>
-  <label>Tempo <select id="speed"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></label>
-  <button id="pip">Bild im Bild</button>
+  <div id="seek">
+    <div class="rail"><i id="loaded"></i><i id="played"></i></div>
+    <i id="knob"></i><output id="tip"></output>
+    <input id="position" type="range" min="0" max="1000" step="any" value="0" aria-label="Position im Video">
+  </div>
+  <div id="line">
+    <button id="play"></button>
+    <button id="mute"></button>
+    <div id="volumeBox"><div class="rail"><i id="level"></i></div><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Lautstärke"></div>
+    <span id="time"></span><button id="live" hidden>Live</button>
+    <span id="space"></span>
+    <button id="quality" class="choice" title="Qualität" aria-haspopup="menu" hidden></button>
+    <button id="audio" class="choice" title="Tonspur" aria-haspopup="menu" hidden></button>
+    <button id="subtitles" class="choice" title="Untertitel" aria-haspopup="menu" hidden></button>
+    <button id="speed" class="choice" title="Tempo" aria-haspopup="menu"></button>
+    <button id="pip" title="Bild im Bild" aria-label="Bild im Bild"></button>
+    <button id="full"></button>
+  </div>
 </div>
 <div id="error" role="alert" hidden><p id="text"></p><button id="retry">Erneut versuchen</button></div>
 <script src="vendor/hls.min.js"></script>
 <script src="vendor/shaka.js"></script>
+<script src="base.js"></script>
 <script src="player.js"></script>
 </body>
 </html>

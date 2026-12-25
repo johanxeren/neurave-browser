@@ -269,3 +269,40 @@ for (const [type, url] of [['hls', 'https://cdn.example/clips/master.m3u8'], ['h
     assert.deepEqual(problems, []);
     await page.close();
   });
+
+test('Player: Bedienung per Maus und Tastatur, blendet sich beim Zusehen aus', async () => {
+  const { page, sent, push } = await bridged(), problems = errors(page);
+  await serveUi(page);
+  await page.goto(ORIGIN + '/player.html');
+  await wait(() => sent.includes('ready'), 'Player bereit');
+  await push({ type: 'hls', url: 'https://cdn.example/clips/master.m3u8', title: 'Naturdokumentation' });
+  await wait(() => page.evaluate('video.currentTime > 0.2'), 'Wiedergabe');
+  // Zeitleiste ziehen, erst beim Loslassen wird gesprungen.
+  const bar = await page.locator('#seek').boundingBox();
+  await page.mouse.move(bar.x + bar.width * .2, bar.y + 12); await page.mouse.down(); await page.mouse.move(bar.x + bar.width * .5, bar.y + 12, { steps: 6 });
+  await page.waitForTimeout(400);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/player-ziehen.png` });
+  assert.ok(await page.evaluate('video.currentTime < 3'), 'noch nicht gesprungen');
+  await page.mouse.up();
+  await wait(() => page.evaluate('video.currentTime >= 3.8 && video.currentTime < 5.5'), 'in die Mitte gesprungen');
+  await page.keyboard.press('Space');
+  await wait(() => page.evaluate('video.paused'), 'Pause');
+  await page.click('#quality');
+  await page.waitForTimeout(450);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/player-menue.png` });
+  assert.deepEqual(await page.locator('.menu:not([inert]) button').allTextContents(), ['Automatisch', '720p', '360p']);
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  await wait(async () => await page.textContent('#quality') === '720p' && await page.locator('.menu').count() === 0, 'Qualität gewählt');
+  await page.click('#speed'); await page.locator('.menu:not([inert]) button', { hasText: '1,5×' }).click();
+  assert.equal(await page.evaluate('video.playbackRate'), 1.5);
+  await page.mouse.click(640, 300);
+  await wait(() => page.evaluate('!video.paused || video.ended'), 'läuft weiter');
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+  assert.match(await page.textContent('#bezel'), /20 s/);
+  await page.keyboard.press('m');
+  assert.equal(await page.evaluate('video.muted'), true);
+  await page.evaluate('video.loop = true; document.activeElement.blur()'); await page.mouse.move(640, 250);
+  await wait(() => page.evaluate("document.body.classList.contains('idle')"), 'Bedienung ausgeblendet');
+  assert.deepEqual(problems, []);
+  await page.close();
+});

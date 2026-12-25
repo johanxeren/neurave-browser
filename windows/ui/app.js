@@ -128,18 +128,18 @@ function grab(start, id, node) {
     if (!held) { held = id; node.setPointerCapture(e.pointerId); for (const other of order) other.glide.to(0, { instant: true }); strip.classList.add('sorting'); node.classList.add('held'); }
     const min = order[0].offsetLeft - node.offsetLeft, max = order.at(-1).offsetLeft + order.at(-1).offsetWidth - node.offsetLeft - node.offsetWidth;
     const x = Math.max(min, Math.min(max, shift));
-    node.style.transform = `translateX(${x}px)`;
+    node.style.translate = `${x}px 0`;
     // Platz machen, sobald die Kante des gehaltenen Tabs die Mitte eines anderen erreicht.
     const center = centers[from] + x, half = node.offsetWidth / 2;
     to = from + centers.filter((c, i) => i > from && c < center + half).length - centers.filter((c, i) => i < from && c > center - half).length;
-    order.forEach((other, i) => { if (i !== from) other.style.transform = `translateX(${(i > from && i <= to ? -1 : i < from && i >= to ? 1 : 0) * node.offsetWidth}px)`; });
+    order.forEach((other, i) => { if (i !== from) other.style.translate = `${(i > from && i <= to ? -1 : i < from && i >= to ? 1 : 0) * node.offsetWidth}px 0`; });
   };
   const drop = () => {
     removeEventListener('pointermove', drag); removeEventListener('pointerup', drop); removeEventListener('pointercancel', drop);
     if (!held) return;
     const left = node.getBoundingClientRect().left;
     held = null; strip.classList.remove('sorting'); node.classList.remove('held');
-    order.forEach(other => { other.style.transform = ''; });
+    order.forEach(other => { other.style.translate = ''; });
     const at = state.tabs.findIndex(tab => tab.id === id);
     if (to !== from && at >= 0) { const [tab] = state.tabs.splice(at, 1); state.tabs.splice(to, 0, tab); send('move', { tab: id, index: to }); }
     renderTabs();
@@ -221,8 +221,8 @@ function fly(from) {
   document.body.append(dot);
   const x = b.x + b.width / 2 - a.x - a.width / 2, y = b.y + b.height / 2 - a.y - a.height / 2;
   // Waagerecht und senkrecht mit verschiedenen Kurven ergibt einen Bogen.
-  dot.animate([{ transform: 'none' }, { transform: `translateX(${x}px)` }], { duration: 620, easing: 'cubic-bezier(.3, 0, .3, 1)', fill: 'both' });
-  dot.animate([{ transform: 'none' }, { transform: `translateY(${y}px)` }], { duration: 620, easing: 'cubic-bezier(.5, -.25, .4, 1)', fill: 'both', composite: 'add' });
+  dot.animate([{ translate: '0 0' }, { translate: `${x}px 0` }], { duration: 620, easing: 'cubic-bezier(.3, 0, .3, 1)', fill: 'both' });
+  dot.animate([{ translate: '0 0' }, { translate: `0 ${y}px` }], { duration: 620, easing: 'cubic-bezier(.5, -.25, .4, 1)', fill: 'both', composite: 'add' });
   dot.animate([{ opacity: 0, scale: .4 }, { opacity: 1, scale: 1, offset: .2 }, { opacity: 1, scale: 1, offset: .8 }, { opacity: 0, scale: .5 }], { duration: 640, fill: 'both' })
     .finished.then(() => { dot.remove(); move($('downloads'), [{ scale: .8 }, { scale: 1 }], 560, SPRING); });
 }

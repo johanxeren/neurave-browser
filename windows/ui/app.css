@@ -13,7 +13,7 @@ body { display: flex; flex-direction: column; overflow: hidden; background: var(
 .tab.asleep .face { opacity: .5; }
 .tab.held { z-index: 2; background: var(--surface); box-shadow: 0 8px 24px #0004, 0 0 0 1px var(--line); scale: 1.03; }
 #tabs.sorting #glider { opacity: 0 !important; }
-#tabs.sorting .tab:not(.held) { transition: transform .36s var(--out); }
+#tabs.sorting .tab:not(.held) { transition: translate .36s var(--out); }
 .face { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
 .tab button { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; flex: none; }
 .tab button:hover { background: var(--press); }

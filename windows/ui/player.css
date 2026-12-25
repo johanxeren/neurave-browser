@@ -1,15 +1,66 @@
-:root { color-scheme: dark; }
-[hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; background: #0f1013; color: #e9ebf0; font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
-body { display: flex; flex-direction: column; }
-video { flex: 1; min-height: 0; width: 100%; background: #000; outline: 0; }
-#tools { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 9px 16px; background: #17181c; }
-label { display: flex; align-items: center; gap: 8px; color: #92959e; }
-select, button { height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: 10px; background: #26282f; color: #e9ebf0; font: inherit; }
-select:focus-visible, button:focus-visible { outline: 2px solid #b29cff; }
-#pip { margin-left: auto; }
+/* Der Player ist immer dunkel, das Bild steht im Mittelpunkt. Die Bedienung liegt darüber und verschwindet beim Zusehen. */
+:root {
+  color-scheme: dark;
+  --surface: #000; --raised: #212329; --line: #ffffff2e; --hover: #ffffff1a; --press: #ffffff2b; --text: #f4f4f7; --muted: #b9bbc4;
+  --accent: #b29cff; --accent-soft: #b29cff2b; --on-accent: #160d33;
+}
+html, body { margin: 0; height: 100%; background: #000; color: var(--text); font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; outline: 0; }
+video::cue { background: #000a; font: 500 1em "Segoe UI", system-ui, sans-serif; }
+
+#head, #tools { position: absolute; left: 0; right: 0; transition: opacity .35s, transform .5s var(--out); }
+#head { top: 0; padding: 20px 26px 60px; background: linear-gradient(#000a, transparent); font-size: 15px; font-weight: 600; pointer-events: none; display: flex; }
+#tools { bottom: 0; padding: 90px 22px 14px; background: linear-gradient(transparent, #000c); pointer-events: none; }
+#tools > * { pointer-events: auto; }
+.idle { cursor: none; }
+.idle #head { opacity: 0; transform: translateY(-14px); }
+.idle #tools { opacity: 0; transform: translateY(18px); }
+.idle #tools > * { pointer-events: none; }
+
+#seek { position: relative; height: 24px; margin: 0 4px; }
+.rail { position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: #ffffff33; overflow: hidden; transform: scaleY(.6); transition: transform .4s var(--spring); }
+#seek:hover .rail, #seek:focus-within .rail { transform: none; }
+.rail i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: var(--accent); will-change: transform; }
+#loaded { background: #ffffff40; transition: transform .4s var(--out); }
+#knob { position: absolute; left: 0; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px #0006; scale: 0; transition: scale .4s var(--spring); pointer-events: none; will-change: transform; }
+#seek:hover #knob, #seek:focus-within #knob { scale: 1; }
+#seek.drag #knob { scale: 1.3; }
+#tip { position: absolute; left: 0; bottom: 26px; padding: 4px 9px; border-radius: 8px; background: #17181ce6; font-variant-numeric: tabular-nums; opacity: 0; scale: .8; transition: opacity .16s, scale .35s var(--spring); pointer-events: none; will-change: transform; }
+#seek:hover #tip { opacity: 1; scale: 1; }
+input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+
+#line { display: flex; align-items: center; gap: 2px; height: 48px; position: relative; }
+#line > button { position: relative; min-width: 40px; height: 40px; padding: 0 11px; display: flex; align-items: center; justify-content: center; border-radius: 11px; font-variant-numeric: tabular-nums; transition: scale .5s var(--spring); }
+#line > button:active { scale: .88; transition-duration: .09s; }
+#line svg { width: 19px; height: 19px; stroke-width: 1.35; }
+#play svg { fill: currentColor; stroke-width: 1; }
+/* Die beiden Hälften des Dreiecks werden zu den Balken der Pause. */
+#play path { transition: d .32s var(--out); }
+.choice { color: var(--muted); }
+.choice[aria-expanded=true] { color: var(--accent); }
+.choice span { max-width: 130px; }
+#space { flex: 1; }
+#time { margin-left: 8px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+#time b { font-weight: 500; color: var(--text); }
+#live::before { content: ""; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #ff5470; }
+#live { font-weight: 600; }
+#volumeBox { position: relative; width: 0; height: 40px; opacity: 0; transition: width .4s var(--out), opacity .2s; }
+#volumeBox .rail { left: 4px; right: 4px; }
+#mute:hover + #volumeBox, #volumeBox:hover, #volumeBox:focus-within { width: 84px; opacity: 1; }
+#level { background: #fff !important; }
+
+.menu { position: absolute; bottom: 54px; min-width: 150px; max-height: min(320px, 60vh); overflow-y: auto; padding: 6px; border-radius: 14px; background: #1b1c21f2; box-shadow: 0 12px 40px #0008, 0 0 0 1px #ffffff14; transform-origin: 80% 100%; }
+.menu button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 14px 0 10px; border-radius: 9px; text-align: left; white-space: nowrap; }
+.menu button svg { opacity: 0; color: var(--accent); }
+.menu button[aria-checked=true] { font-weight: 600; } .menu button[aria-checked=true] svg { opacity: 1; }
+
+#bezel i { position: absolute; top: 50%; left: 50%; width: 84px; height: 84px; margin: -42px; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 2px; background: #0008; font: 600 13px "Segoe UI", system-ui; pointer-events: none; }
+#bezel i.left { left: 22%; } #bezel i.right { left: 78%; }
+#bezel svg { width: 34px; height: 34px; } #bezel .solid svg { fill: currentColor; }
+#wait { position: absolute; top: 50%; left: 50%; margin: -22px; pointer-events: none; }
+#wait svg { width: 44px; height: 44px; stroke-width: 1; color: #fff; }
+
 #error { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; background: #0f1013; text-align: center; padding: 24px; }
 #error p { max-width: 46ch; font-size: 15px; }
-video { animation: in .5s cubic-bezier(.2, .8, .2, 1); }
-@keyframes in { from { opacity: 0; transform: scale(.985); } }
-@media (prefers-reduced-motion: reduce) { video { animation: none; } }
+#error button { height: 38px; padding: 0 16px; border-radius: 11px; background: var(--raised); transition: scale .5s var(--spring), background-color .2s; }
+#error button:hover { background: var(--press); } #error button:active { scale: .93; transition-duration: .09s; }

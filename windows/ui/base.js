@@ -63,13 +63,14 @@ class Glide {
     if (from === undefined && target === this.target && !instant) return;
     this.run?.cancel(); this.run = null;
     this.target = target; this.gap = (from ?? at) - target; this.speed = speed; this.since = performance.now();
-    const css = v => `translate${this.axis}(${v}px)`;
-    this.node.style.transform = target ? css(target) : '';
+    // Als eigene Eigenschaft, damit sich Verschieben und Skalieren nicht gegenseitig verzerren.
+    const css = v => this.axis === 'X' ? `${v}px 0` : `0 ${v}px`;
+    this.node.style.translate = target ? css(target) : '';
     if (instant || calm.matches || Math.abs(this.gap) + Math.abs(speed) / 24 < .5) return;
     const frames = [];
     let t = 0;
-    for (; t < .6; t += 1 / 120) { const [gap] = this.path(t); frames.push({ transform: css(target + gap) }); if (t > .1 && Math.abs(gap) < .08) break; }
-    frames.push({ transform: css(target) });
+    for (; t < .6; t += 1 / 120) { const [gap] = this.path(t); frames.push({ translate: css(target + gap) }); if (t > .1 && Math.abs(gap) < .08) break; }
+    frames.push({ translate: css(target) });
     const run = this.run = this.node.animate(frames, { duration: (t + 1 / 120) * 1000, easing: 'linear' });
     run.finished.then(() => { if (this.run === run) this.run = null; }, () => {});
   }

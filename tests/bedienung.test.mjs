@@ -132,12 +132,14 @@ test('DASH mit zwei Sprachen: Ton umschalten, Qualität ändert die Sprache nich
   await wait(() => page.evaluate('video.currentTime > 0.2'), 'Wiedergabe');
   const now = () => page.evaluate(() => { const t = probe.getVariantTracks().find(t => t.active); return [t.language, t.height]; });
   const other = (await now())[0] === 'de' ? 'en' : 'de';
-  const labels = await page.locator('#audio option').allTextContents();
-  assert.equal(labels.length, 2);
-  await page.selectOption('#audio', { index: labels.findIndex(l => l !== labels[0]) === -1 ? 1 : await page.evaluate(o => [...document.querySelectorAll('#audio option')].findIndex(n => n.textContent.toLowerCase().startsWith(o)), other) });
+  await page.click('#audio');
+  assert.equal(await page.locator('.menu:not([inert]) button').count(), 2);
+  await page.locator('.menu button[aria-checked=false]').click();
   await wait(async () => (await now())[0] === other, 'Sprache gewechselt');
   for (const height of [180, 360]) {
-    await page.selectOption('#quality', { label: height + 'p' });
+    await page.click('#quality');
+    await page.locator('.menu:not([inert]) button', { hasText: height + 'p' }).click();
+    assert.equal(await page.textContent('#quality'), height + 'p');
     await wait(async () => (await now())[1] === height, height + 'p');
     assert.equal((await now())[0], other);
   }
