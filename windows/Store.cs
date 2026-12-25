@@ -67,7 +67,13 @@ internal sealed class Store : IDisposable
     T? Load<T>(string name) where T : class
     {
         var path = Path.Combine(folder, name + ".json");
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) : null; }
+        try
+        {
+            // Virenscanner und Sicherungen sperren Dateien kurz. Ohne neuen Versuch würden leere Lesezeichen die echten überschreiben.
+            for (var attempt = 0; ; attempt++)
+                try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) : null; }
+                catch (IOException) when (attempt < 10) { Thread.Sleep(100); }
+        }
         catch (JsonException)
         {
             // Beschädigte Datei aufheben statt überschreiben.

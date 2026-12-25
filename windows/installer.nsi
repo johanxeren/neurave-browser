@@ -23,7 +23,7 @@ Section
   IfFileExists "$INSTDIR\NeuraveBrowser.exe" 0 copy
   Delete "$INSTDIR\NeuraveBrowser.exe"
   IfErrors 0 copy
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Bitte schließe den Neurave Browser." IDRETRY retry
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Bitte schließe den Neurave Browser." /SD IDCANCEL IDRETRY retry
   Abort
   copy:
   SetOutPath "$INSTDIR"
@@ -48,6 +48,14 @@ Section
 SectionEnd
 
 Section "Uninstall"
+  ; Läuft der Browser noch, bliebe sonst die Hälfte der Dateien liegen.
+  retry:
+  ClearErrors
+  Delete "$INSTDIR\NeuraveBrowser.exe"
+  IfErrors 0 remove
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Bitte schließe den Neurave Browser." /SD IDCANCEL IDRETRY retry
+  Abort
+  remove:
   ; Lesezeichen und Verlauf unter %LocalAppData%\NeuraveBrowser bleiben erhalten.
   RMDir /r "$INSTDIR\ui"
   RMDir /r "$INSTDIR\runtimes"
@@ -56,6 +64,8 @@ Section "Uninstall"
   Delete "$INSTDIR\*.exe"
   Delete "$INSTDIR\*.json"
   Delete "$INSTDIR\*.txt"
+  Delete "$INSTDIR\*.pdb"
+  Delete "$INSTDIR\*.xml"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Neurave Browser.lnk"
   Delete "$DESKTOP\Neurave Browser.lnk"

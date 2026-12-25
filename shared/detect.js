@@ -166,7 +166,7 @@
   // Angeklickte Links merken, damit der Popupschutz gewollte von ungewollten Fenstern unterscheidet.
   for (const event of ['click', 'auxclick']) document.addEventListener(event, e => {
     const link = e.isTrusted && e.composedPath().find(node => node instanceof HTMLAnchorElement && node.href);
-    if (link) post('intent', { url: link.href });
+    if (link) post('intent', { url: link.href, background: (e.button === 1 || e.ctrlKey) && !e.shiftKey });
   }, true);
 
   // Klassen und IDs für allgemeine Ausblendregeln. Nur neue Werte melden.

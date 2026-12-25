@@ -1,0 +1,146 @@
+// Bedienung der Oberfläche: Tippen im neuen Tab, viele Tabs, Vorschläge, Downloadliste und Tonspuren im Player.
+// Benötigt ffmpeg und Chrome (Pfad über CHROME änderbar).
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { chromium } from 'playwright-core';
+
+const ORIGIN = 'https://browser.neurave.internal';
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mpd': 'application/dash+xml' };
+let chrome;
+const wait = async (check, text) => { for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail('Zeit abgelaufen: ' + text); };
+before(async () => { chrome = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--autoplay-policy=no-user-gesture-required'] }); });
+after(() => chrome?.close());
+
+async function open(path, { width = 1280, clips } = {}) {
+  const page = await chrome.newPage({ viewport: { width, height: 800 } }), sent = [], problems = [];
+  page.on('pageerror', e => problems.push(e.message));
+  await page.exposeBinding('__post', (_, json) => { sent.push(JSON.parse(json)); });
+  await page.addInitScript(() => {
+    const target = new EventTarget();
+    window.chrome = { webview: { postMessage: m => window.__post(JSON.stringify(m)), addEventListener: (...a) => target.addEventListener(...a) } };
+    window.__receive = data => target.dispatchEvent(new MessageEvent('message', { data }));
+  });
+  await page.route(ORIGIN + '/**', route => {
+    const url = new URL(route.request().url());
+    const file = url.pathname === '/p' ? join(clips, new URL(url.searchParams.get('u')).pathname) : join('windows/ui', url.pathname);
+    return existsSync(file) ? route.fulfill({ body: readFileSync(file), headers: { 'content-type': types[extname(file)] || 'application/octet-stream' } }) : route.fulfill({ status: 404 });
+  });
+  await page.goto(ORIGIN + path);
+  return { page, sent, problems, push: data => page.evaluate(d => window.__receive(d), data) };
+}
+const tab = (id, url = `https://${id}.example/`) => ({ id, url, title: 'Tab ' + id, icon: '', loading: false, blocked: 0 });
+const state = (tabs, active) => ({ type: 'state', tabs, active, dns: 'secure', ads: true, popups: false, bookmarked: false });
+
+test('Neuer Tab: Getipptes bleibt stehen, auch wenn die Startseite lädt und kurz den Fokus nimmt', async () => {
+  const { page, push, problems } = await open('/index.html');
+  const google = tab('b', 'https://www.google.com/');
+  await push(state([tab('a')], 'a'));
+  await page.focus('#input');
+  await page.keyboard.type('alter text');
+  await push(state([tab('a'), google], 'b'));
+  assert.equal(await page.inputValue('#input'), google.url, 'Der neue Tab zeigt nicht den Text des alten');
+  await push({ type: 'focus' });
+  await page.keyboard.type('wet');
+  await push(state([tab('a'), { ...google, loading: true }], 'b'));
+  // Die Startseite holt sich den Fokus, das Programm gibt ihn sofort zurück.
+  await page.evaluate(() => { window.dispatchEvent(new Event('blur')); input.dispatchEvent(new FocusEvent('blur')); });
+  await push(state([tab('a'), { ...google, title: 'Google' }], 'b'));
+  await page.evaluate(() => input.dispatchEvent(new FocusEvent('focus')));
+  await push({ type: 'focus', keep: true });
+  await page.waitForTimeout(400);
+  await page.keyboard.type('ter');
+  assert.equal(await page.inputValue('#input'), 'wetter');
+  assert.deepEqual(problems, []);
+  await page.close();
+});
+
+test('Viele Tabs verdecken weder den Plus-Knopf noch die Fensterknöpfe, der aktive ist sichtbar', async () => {
+  const { page, push } = await open('/index.html', { width: 700 });
+  const many = Array.from({ length: 40 }, (_, i) => tab('t' + i));
+  await push(state(many, 't39'));
+  await page.waitForTimeout(700);
+  const look = () => page.evaluate(() => {
+    const hit = id => { const r = document.getElementById(id).getBoundingClientRect(); return document.getElementById(id).contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
+    const t = document.querySelector('.tab[aria-selected=true]').getBoundingClientRect();
+    return { newtab: hit('newtab'), quit: hit('quit'), minimize: hit('minimize'), shown: document.elementFromPoint(t.x + t.width / 2, t.y + 15)?.closest('.tab')?.getAttribute('aria-selected') === 'true' };
+  });
+  const all = { newtab: true, quit: true, minimize: true, shown: true };
+  assert.deepEqual(await look(), all);
+  await push(state(many, 't0'));
+  await page.waitForTimeout(700);
+  assert.deepEqual(await look(), all);
+  await page.close();
+});
+
+test('Ein alter Vorschlag wird nach Escape nicht mehr geöffnet', async () => {
+  const { page, push, sent } = await open('/index.html');
+  await push(state([tab('a')], 'a'));
+  await page.fill('#input', 'git');
+  await push({ type: 'suggestions', query: 'git', items: [{ title: 'GitHub', url: 'https://github.com/', icon: '' }] });
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Escape');
+  await push({ type: 'focus' });
+  await page.keyboard.press('Enter');
+  await wait(() => sent.some(m => m.cmd === 'navigate'), 'Eingabe');
+  assert.equal(sent.find(m => m.cmd === 'navigate').input, 'https://a.example/');
+  await page.close();
+});
+
+test('Abbrechen klappt, obwohl sich die Downloadliste während des Klicks erneuert', async () => {
+  const { page, push, sent } = await open('/index.html');
+  const item = received => ({ type: 'downloads', items: [{ id: 'd', name: 'film.mp4', host: 'x.example', received, total: 100, part: received / 100, video: false, error: '', state: 'running' }] });
+  await push(state([tab('a')], 'a'));
+  await push(item(1));
+  await page.evaluate(() => togglePanel('downloads'));
+  await page.waitForTimeout(500);
+  await page.hover('#panel .row');
+  const box = await page.locator('#panel .row .iconbutton').boundingBox();
+  await page.mouse.move(box.x + 15, box.y + 15); await page.mouse.down();
+  await push(item(2));
+  await page.mouse.up();
+  await wait(() => sent.some(m => m.cmd === 'download' && m.action === 'cancel'), 'Abbrechen');
+  await push(item(50));
+  assert.match(await page.textContent('#panel .row .muted'), /von/);
+  await page.close();
+});
+
+test('Löschen eines Eintrags behält die Suche im Verlauf', async () => {
+  const { page, push, sent } = await open('/index.html');
+  await push(state([tab('a')], 'a'));
+  await page.evaluate(() => togglePanel('history'));
+  await push({ type: 'history', items: [{ url: 'https://x.example/', title: 'X', time: Date.now(), icon: '' }] });
+  await page.fill('#panel .field', 'x');
+  await page.hover('#panel .row'); await page.click('#panel .row .iconbutton');
+  await wait(() => sent.some(m => m.cmd === 'forget'), 'Löschen');
+  assert.equal(sent.find(m => m.cmd === 'forget').query, 'x');
+  await page.close();
+});
+
+test('DASH mit zwei Sprachen: Ton umschalten, Qualität ändert die Sprache nicht', async () => {
+  const clips = mkdtempSync(join(tmpdir(), 'ton-'));
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=640x360:r=25:d=6', '-f', 'lavfi', '-i', 'sine=300:d=6', '-f', 'lavfi', '-i', 'sine=900:d=6', '-filter_complex', '[0:v]split[a][b];[b]scale=320:180[c]',
+    '-map', '[a]', '-map', '[c]', '-map', '1:a', '-map', '2:a', '-metadata:s:a:0', 'language=deu', '-metadata:s:a:1', 'language=eng', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+    '-adaptation_sets', 'id=0,streams=0,1 id=1,streams=2 id=2,streams=3', '-f', 'dash', 'film.mpd'], { cwd: clips });
+  const { page, push, sent, problems } = await open('/player.html', { clips });
+  // Zugriff auf den Player nur für den Test.
+  await page.evaluate(() => { const attach = shaka.Player.prototype.attach; shaka.Player.prototype.attach = function (...a) { window.probe = this; return attach.apply(this, a); }; });
+  await wait(() => sent.includes('ready'), 'bereit');
+  await push({ type: 'dash', url: 'https://cdn.example/film.mpd', title: 'Test' });
+  await wait(() => page.evaluate('video.currentTime > 0.2'), 'Wiedergabe');
+  const now = () => page.evaluate(() => { const t = probe.getVariantTracks().find(t => t.active); return [t.language, t.height]; });
+  const other = (await now())[0] === 'de' ? 'en' : 'de';
+  const labels = await page.locator('#audio option').allTextContents();
+  assert.equal(labels.length, 2);
+  await page.selectOption('#audio', { index: labels.findIndex(l => l !== labels[0]) === -1 ? 1 : await page.evaluate(o => [...document.querySelectorAll('#audio option')].findIndex(n => n.textContent.toLowerCase().startsWith(o)), other) });
+  await wait(async () => (await now())[0] === other, 'Sprache gewechselt');
+  for (const height of [180, 360]) {
+    await page.selectOption('#quality', { label: height + 'p' });
+    await wait(async () => (await now())[1] === height, height + 'p');
+    assert.equal((await now())[0], other);
+  }
+  assert.deepEqual(problems, []);
+  await page.close();
+});

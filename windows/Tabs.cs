@@ -14,6 +14,14 @@ internal sealed class Tab
     public CoreWebView2? Core => View?.CoreWebView2;
     public string Url = "", Title = "", Icon = "", Pending = "", BlockedPopup = "", Intent = "";
     public long IntentUntil, LastActive = Environment.TickCount64;
+    /// <summary>Neuer Tab: Bis dahin gehört der Fokus der Adressleiste, auch wenn die Startseite ihn haben will.</summary>
+    public long TypingUntil;
+    public bool Typing => Environment.TickCount64 < TypingUntil;
+    /// <summary>Tab, aus dem dieser geöffnet wurde. Beim Schließen geht es dorthin zurück.</summary>
+    public Tab? Opener;
+    public ulong Navigation;
+    /// <summary>Die Seite hat ihre Adresse selbst geändert (etwa YouTube) und steht noch nicht im Verlauf.</summary>
+    public bool Moved, IntentBackground;
     public bool Loading, Audible, Muted, Player;
     public int Blocked;
     public JsonObject? Video;
@@ -49,6 +57,8 @@ internal sealed class Tabs : IDisposable
     public IReadOnlyList<Tab> All => tabs;
     public event Action<bool>? Fullscreen;
     public event Action<KeyEventArgs>? Key;
+    /// <summary>Die Seite hat den Fokus genommen, obwohl gerade in die Adressleiste getippt wird.</summary>
+    public event Action? KeepTyping;
     /// <summary>Ablauf für den Selbsttest.</summary>
     public event Action<string>? Trace;
 
@@ -90,9 +100,9 @@ internal sealed class Tabs : IDisposable
         if (tabs.Count > 0) _ = Activate(tabs[Math.Clamp(session.Active, 0, tabs.Count - 1)]);
     }
 
-    public async Task<Tab> Open(string? url, bool activate = true, Tab? after = null)
+    public async Task<Tab> Open(string? url, bool activate = true, Tab? after = null, bool typing = false)
     {
-        var tab = new Tab();
+        var tab = new Tab { Opener = after, TypingUntil = typing ? Environment.TickCount64 + 10_000 : 0 };
         tabs.Insert(after != null && tabs.Contains(after) ? tabs.IndexOf(after) + 1 : tabs.Count, tab);
         if (url != null) (tab.Url, tab.Loading) = (url, true);
         if (activate) await Activate(tab); else if (url != null) await Ensure(tab, true);
@@ -104,6 +114,11 @@ internal sealed class Tabs : IDisposable
     {
         if (tab.View != null) return;
         var view = tab.View = new WebView2 { Visible = false, DefaultBackgroundColor = Color.White, Bounds = new(Point.Empty, area.Size) };
+        view.GotFocus += (_, _) =>
+        {
+            // Ein Klick in die Seite ist gewollt.
+            if (tab == Active && tab.Typing) { if (MouseDown()) tab.TypingUntil = 0; else KeepTyping?.Invoke(); }
+        };
         panel.Controls.Add(view);
         await view.EnsureCoreWebView2Async(environment);
         if (!tabs.Contains(tab)) return;
@@ -113,7 +128,12 @@ internal sealed class Tabs : IDisposable
 
     public async Task Activate(Tab tab)
     {
-        if (Active != null) Active.LastActive = Environment.TickCount64;
+        if (Active is { } old && old != tab)
+        {
+            old.LastActive = Environment.TickCount64;
+            // Sonst füllt der neue Tab das Fenster ohne Tableiste, und nichts führt zurück.
+            LeaveFullscreen();
+        }
         Active = tab;
         tab.LastActive = Environment.TickCount64;
         Changed();
@@ -121,7 +141,20 @@ internal sealed class Tabs : IDisposable
         if (tab.Url.Length > 0) await Ensure(tab, true);
         if (tab.Core is { IsSuspended: true } core) core.Resume();
         Arrange();
-        if (tab == Active && tab.Url.Length > 0) tab.View?.Focus();
+        if (tab == Active && tab.Url.Length > 0 && !tab.Typing) tab.View?.Focus();
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern short GetAsyncKeyState(int key);
+    static bool MouseDown() => (GetAsyncKeyState(1) | GetAsyncKeyState(2)) < 0;
+
+    /// <summary>Beendet das Vollbild einer Seite. false: Es war keines aktiv.</summary>
+    public bool LeaveFullscreen()
+    {
+        if (!pageFullscreen) return false;
+        _ = Active?.Core?.ExecuteScriptAsync("document.fullscreenElement&&document.exitFullscreen()");
+        SetFullscreen(false);
+        return true;
     }
 
     public void Close(Tab tab)
@@ -133,7 +166,7 @@ internal sealed class Tabs : IDisposable
         if (tab == Active) { Active = null; if (pageFullscreen) SetFullscreen(false); }
         if (tab.View != null) { panel.Controls.Remove(tab.View); tab.View.Dispose(); }
         shell.Send(new() { ["type"] = "tab.closed", ["tab"] = tab.Id });
-        if (tabs.Count == 0) _ = Open(store.Settings.HomeUrl); else if (Active == null) _ = Activate(tabs[Math.Min(index, tabs.Count - 1)]);
+        if (tabs.Count == 0) _ = Open(store.Settings.HomeUrl); else if (Active == null) _ = Activate(tab.Opener is { } opener && tabs.Contains(opener) ? opener : tabs[Math.Min(index, tabs.Count - 1)]);
         Changed();
     }
 
@@ -145,7 +178,7 @@ internal sealed class Tabs : IDisposable
     public async Task Go(Tab? tab, string url)
     {
         if (tab == null || tab.Player) { await Open(url); return; }
-        (tab.Url, tab.Loading) = (url, true);
+        (tab.Url, tab.Loading, tab.Navigation, tab.TypingUntil) = (url, true, 0, 0);
         if (tab.View == null) await Ensure(tab, true); else Navigate(tab, url);
         Arrange();
         if (tab == Active) tab.View?.Focus();
@@ -163,7 +196,7 @@ internal sealed class Tabs : IDisposable
     public async Task Play(Tab from, JsonObject video)
     {
         var url = video["url"]!.GetValue<string>();
-        var tab = new Tab { Player = true, Video = video, Url = Shell.Origin + "/player.html", Title = "Player: " + video["title"]?.GetValue<string>(), Loading = true, Headers = HeadersFor(from, url) };
+        var tab = new Tab { Player = true, Video = video, Url = Shell.Origin + "/player.html", Title = "Player: " + video["title"]?.GetValue<string>(), Loading = true, Headers = HeadersFor(from, url), Opener = from };
         tabs.Insert(Math.Max(0, tabs.IndexOf(from)) + 1, tab);
         await Activate(tab);
     }
@@ -183,15 +216,33 @@ internal sealed class Tabs : IDisposable
         s.IsPasswordAutosaveEnabled = store.Settings.SavePasswords;
         s.IsGeneralAutofillEnabled = store.Settings.SavePasswords;
         view.KeyDown += (_, e) => Key?.Invoke(e);
-        core.DocumentTitleChanged += (_, _) => { if (!tab.Player) { tab.Title = core.DocumentTitle; store.Retitle(tab.Url, tab.Title); Changed(); } };
+        core.DocumentTitleChanged += (_, _) => 
+        {
+            if (tab.Player) return;
+            tab.Title = core.DocumentTitle;
+            if (tab.Moved) { tab.Moved = false; store.Visited(tab.Url, tab.Title); }
+            store.Retitle(tab.Url, tab.Title);
+            Changed();
+        };
         core.ContainsFullScreenElementChanged += (_, _) => { if (tab == Active) SetFullscreen(core.ContainsFullScreenElement); };
         core.IsDocumentPlayingAudioChanged += (_, _) => { tab.Audible = core.IsDocumentPlayingAudio; Changed(); };
         core.IsMutedChanged += (_, _) => { tab.Muted = core.IsMuted; Changed(); };
-        core.WindowCloseRequested += (_, _) => Close(tab);
-        core.NavigationCompleted += (_, e) => { Trace?.Invoke($"Fertig {core.Source}: {e.WebErrorStatus}"); tab.Loading = false; Changed(); };
+        // Erst nach dem Ereignis: WebView2 darf sich darin nicht selbst schließen.
+        core.WindowCloseRequested += (_, _) => owner.BeginInvoke(() => Close(tab));
+        core.NavigationCompleted += (_, e) =>
+        {
+            Trace?.Invoke($"Fertig {core.Source}: {e.WebErrorStatus}"); 
+            // Abbruch einer Navigation, die schon von der nächsten abgelöst ist.
+            if (!tab.Player && e.NavigationId != tab.Navigation) return;
+            tab.Loading = false;
+            if (tab.Typing) tab.TypingUntil = Math.Min(tab.TypingUntil, Environment.TickCount64 + 1000);
+            // Downloads und abgebrochene Seiten lassen die alte Seite stehen. Dann gehört auch wieder deren Adresse in die Leiste.
+            if (!tab.Player && !e.IsSuccess) Located(tab, core);
+            Changed();
+        };
         core.ProcessFailed += (_, e) =>
         {
-            if (e.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive or CoreWebView2ProcessFailedKind.BrowserProcessExited)) return;
+            if (e.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
             tab.Loading = false;
             Notice("Die Seite reagiert nicht mehr. Lade sie neu.");
             Changed();
@@ -206,7 +257,7 @@ internal sealed class Tabs : IDisposable
         core.NavigationStarting += (_, e) => OnNavigation(tab, e);
         core.ContextMenuRequested += (_, e) =>
         {
-            if (e.ContextMenuTarget is { HasLinkUri: true } target) (tab.Intent, tab.IntentUntil) = (target.LinkUri, Environment.TickCount64 + 30_000);
+            if (e.ContextMenuTarget is { HasLinkUri: true } target) (tab.Intent, tab.IntentUntil, tab.IntentBackground) = (target.LinkUri, Environment.TickCount64 + 30_000, false);
         };
         core.LaunchingExternalUriScheme += (_, e) =>
         {
@@ -217,11 +268,10 @@ internal sealed class Tabs : IDisposable
             // Kamera, Mikrofon und Standort fragt der Browser selbst ab. Benachrichtigungen sind fast immer Spam.
             if (e.PermissionKind == CoreWebView2PermissionKind.Notifications) e.State = CoreWebView2PermissionState.Deny;
         };
-        core.SourceChanged += (_, _) =>
+        core.SourceChanged += (_, e) =>
         {
-            tab.Url = core.Source == "about:blank" ? "" : core.Source;
-            tab.Icon = IconOf(tab.Url);
-            if (tab == Active) Arrange();
+            tab.Moved = !e.IsNewDocument && Sites.IsWeb(core.Source) && core.Source.Split('#')[0] != tab.Url.Split('#')[0];
+            Located(tab, core);
             Changed();
         };
         core.HistoryChanged += (_, _) => Changed();
@@ -253,6 +303,13 @@ internal sealed class Tabs : IDisposable
         frame.FrameCreated += (_, e) => OnFrame(tab, e.Frame);
     }
 
+    void Located(Tab tab, CoreWebView2 core)
+    {
+        tab.Url = core.Source == "about:blank" ? "" : core.Source;
+        tab.Icon = IconOf(tab.Url);
+        if (tab == Active) Arrange();
+    }
+
     void SetFullscreen(bool on) { pageFullscreen = on; Fullscreen?.Invoke(on); Arrange(); }
 
     string IconOf(string url) => Sites.Host(url) is { Length: > 0 } h && File.Exists(Path.Combine(icons, h + ".png")) ? h : "";
@@ -271,7 +328,7 @@ internal sealed class Tabs : IDisposable
             tab.Icon = IconOf(tab.Url);
             Changed();
         }
-        catch (Exception e) when (e is IOException or System.Runtime.InteropServices.COMException or InvalidOperationException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException) { }
     }
 
     // ---------- Werbeschutz ----------
@@ -342,6 +399,7 @@ internal sealed class Tabs : IDisposable
     void OnNavigation(Tab tab, CoreWebView2NavigationStartingEventArgs e)
     {
         var url = e.Uri;
+        tab.Navigation = e.NavigationId;
         if (url.StartsWith(Shell.Origin, StringComparison.OrdinalIgnoreCase)) { e.Cancel = true; return; }
         Trace?.Invoke($"Navigation {url} (Klick {e.IsUserInitiated}, Weiterleitung {e.IsRedirected}, {e.NavigationKind}) von {tab.Url}");
         // Ein Klick allein genügt nicht als Freigabe, denn Werbung hängt sich oft an Klicks auf die Seite.
@@ -389,12 +447,12 @@ internal sealed class Tabs : IDisposable
                 Changed();
                 return;
             }
-            var created = new Tab { Url = web ? url : "", Loading = true };
+            var created = new Tab { Url = web ? url : "", Loading = true, Opener = tab };
             tabs.Insert(tabs.IndexOf(tab) + 1, created);
             await Ensure(created, false);
             e.NewWindow = created.Core;
             // Mittelklick und Strg+Klick öffnen im Hintergrund.
-            if ((Control.ModifierKeys & Keys.Control) == 0 && (Control.MouseButtons & MouseButtons.Middle) == 0) await Activate(created);
+            if (!(intended && tab.IntentBackground)) await Activate(created);
             Changed();
         }
         catch (Exception x) when (x is ObjectDisposedException or InvalidOperationException or System.Runtime.InteropServices.COMException) { }
@@ -473,7 +531,7 @@ internal sealed class Tabs : IDisposable
                     Report(tab, url, Text("source", 20), Text("mime", 200), Text("body", 262144), d["size"]?.GetValue<double>() ?? 0, d["element"]?.GetValue<bool>() == true, d["drm"]?.GetValue<bool>() == true, document);
                     break;
                 case "drm": shell.Send(new() { ["type"] = "drm", ["tab"] = tab.Id }); break;
-                case "intent": (tab.Intent, tab.IntentUntil) = (Text("url", 8192), Environment.TickCount64 + 2000); break;
+                case "intent": (tab.Intent, tab.IntentUntil, tab.IntentBackground) = (Text("url", 8192), Environment.TickCount64 + 2000, d["background"]?.GetValue<bool>() == true); break;
                 case "dom":
                     if (Protected(tab)) _ = Late();
                     async Task Late() => await Inject(await shell.Cosmetics(document, d), execute);
@@ -526,6 +584,9 @@ internal sealed class Tabs : IDisposable
         var saved = tabs.Where(t => !t.Player && Sites.IsWeb(t.Url)).ToList();
         store.SetSession(new() { Tabs = [.. saved.Select(t => new SavedTab(t.Url, t.Title))], Active = Active == null ? 0 : Math.Max(0, saved.IndexOf(Active)), Window = store.Session.Window, Maximized = store.Session.Maximized });
     }
+
+    /// <summary>Der Browserkern ist abgestürzt. Die Tabs nicht mehr anfassen, sonst folgt eine Ausnahme auf die andere.</summary>
+    public void Freeze() { disposed = true; push.Stop(); sleep.Stop(); }
 
     public void ApplySettings()
     {

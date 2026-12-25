@@ -4,8 +4,8 @@ body { display: flex; flex-direction: column; overflow: hidden; background: var(
 /* Tabs und Fensterknöpfe in einer Zeile. Die freie Fläche verschiebt das Fenster. */
 #strip { display: flex; align-items: stretch; height: 38px; flex: none; padding-left: 8px; app-region: drag; }
 #strip button, .tab { app-region: no-drag; }
-#tabs { display: flex; position: relative; min-width: 0; padding-bottom: 4px; }
-#glider { position: absolute; left: 0; top: 0; bottom: 4px; width: 0; border-radius: 9px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); will-change: transform; }
+#tabs { display: flex; position: relative; min-width: 0; padding: 1px 1px 4px; overflow: hidden; }
+#glider { position: absolute; left: 0; top: 1px; bottom: 4px; width: 0; border-radius: 9px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); will-change: transform; }
 .tab { position: relative; display: flex; align-items: center; gap: 9px; width: 212px; flex: 0 1 auto; min-width: 38px; padding: 0 5px 0 11px; border-radius: 9px; color: var(--muted); overflow: hidden; transition: color .16s, background-color .16s, scale .4s var(--spring); }
 .tab:hover { background: var(--hover); }
 .tab[aria-selected=true] { color: var(--text); background: none; }
@@ -56,12 +56,12 @@ body { display: flex; flex-direction: column; overflow: hidden; background: var(
 #field { flex: 1; min-width: 0; height: 100%; position: relative; font-size: 13.5px; }
 #input { width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: none; user-select: text; }
 #input::placeholder { color: var(--muted); }
-#input:not(:focus, :placeholder-shown) { color: transparent; }
+#field:not(.editing) #input:not(:placeholder-shown) { color: transparent; }
 #shown { position: absolute; inset: 0; display: flex; align-items: center; white-space: nowrap; overflow: hidden; pointer-events: none; color: var(--muted); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); transition: opacity .16s; }
 #shown > * { unicode-bidi: isolate; direction: ltr; }
 #shown b { font-weight: 400; color: var(--text); }
 #shown .plain { margin-right: 8px; padding: 1px 7px; border-radius: 6px; background: var(--press); font-size: 11.5px; }
-#input:focus + #shown { opacity: 0; transition: none; }
+.editing #shown { opacity: 0; transition: none; }
 #blocked:empty { display: none; }
 .roll { display: inline-flex; overflow: clip; overflow-clip-margin: 2px; }
 .roll span { position: relative; white-space: pre; }

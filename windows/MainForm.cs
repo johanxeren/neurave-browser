@@ -16,7 +16,11 @@ internal sealed partial class MainForm : Form
     Tabs? tabs;
     Downloads? downloads;
     CoreWebView2Environment? environment;
-    bool fullscreen, wasMaximized, helloSeen;
+    bool fullscreen, wasMaximized, helloSeen, full; // full: Vollbild mit F11
+    readonly long started = Environment.TickCount64;
+    readonly List<string> early = [];
+    /// <summary>Nach einem Absturz des Browserkerns neu starten. Die Tabs stehen in der gespeicherten Sitzung.</summary>
+    internal bool RestartWanted { get; private set; }
     Rectangle normalBounds;
 
     internal Tabs? TabHost => tabs;
@@ -49,6 +53,7 @@ internal sealed partial class MainForm : Form
         if (store.Session.Maximized) WindowState = FormWindowState.Maximized;
         Controls.Add(shell.View);
         shell.Message += OnMessage;
+        shell.Crashed += () => BeginInvoke(Crashed);
         shell.View.KeyDown += (_, e) => OnKey(e);
         Resize += (_, _) => { FitEdge(); tabs?.Arrange(); tabs?.Changed(); };
         FitEdge();
@@ -67,12 +72,15 @@ internal sealed partial class MainForm : Form
             await shell.Start(environment);
             shell.View.CoreWebView2.Profile.PreferredColorScheme = Scheme();
             tabs = new(this, shell, store, proxy, environment, icons);
-            tabs.Fullscreen += SetFullscreen;
+            tabs.Fullscreen += on => SetFullscreen(on || full);
             tabs.Key += OnKey;
+            tabs.KeepTyping += () => BeginInvoke(() => FocusAddress(true));
             downloads = new(shell, tabs.Media, tabs.Notice);
             tabs.Downloading += downloads.FromPage;
             if (store.Settings.RestoreSession) tabs.Restore(store.Session);
             if (firstUrl != null || tabs.All.Count == 0) await tabs.Open(firstUrl ?? store.Settings.HomeUrl);
+            foreach (var url in early) await tabs.Open(url);
+            early.Clear();
             if (helloSeen) Hello();
         }
         catch (Exception x) when (x is WebView2RuntimeNotFoundException or COMException or UnauthorizedAccessException or IOException)
@@ -89,13 +97,31 @@ internal sealed partial class MainForm : Form
         if (!IsHandleCreated) return;
         BeginInvoke(() =>
         {
-            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            // SW_RESTORE statt Normal: Ein maximiertes Fenster kommt auch wieder maximiert zurück.
+            if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, 9);
             Activate();
-            if (url != null && Sites.IsWeb(url)) _ = tabs?.Open(url);
+            if (url == null || !Sites.IsWeb(url)) return;
+            if (tabs == null) early.Add(url); else _ = tabs.Open(url);
         });
     }
 
+    void Crashed()
+    {
+        if (tabs == null || RestartWanted) return;
+        tabs.Freeze();
+        // Gleich nach dem Start nicht wieder starten, sonst dreht sich ein dauerhafter Fehler im Kreis.
+        if (Environment.TickCount64 - started > 60_000) RestartWanted = true;
+        else MessageBox.Show(this, "Der Browserkern ist abgestürzt. Starte den Browser neu.", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        Close();
+    }
+
     // ---------- Fenster ----------
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ShowWindow(nint window, int command);
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetricsForDpi(int index, uint dpi);
+
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
 
@@ -112,12 +138,14 @@ internal sealed partial class MainForm : Form
             base.WndProc(ref m);
             var rect = Marshal.PtrToStructure<Rect>(m.LParam);
             // Maximierte Fenster ragen um die Rahmenbreite über den Bildschirm hinaus.
-            rect.Top = before + (IsZoomed(Handle) ? SystemInformation.FrameBorderSize.Height + SystemInformation.BorderSize.Height * 4 : 0);
+            rect.Top = before + (IsZoomed(Handle) ? GetSystemMetricsForDpi(33, (uint)DeviceDpi) + GetSystemMetricsForDpi(92, (uint)DeviceDpi) : 0);
             Marshal.StructureToPtr(rect, m.LParam, false);
             m.Result = 0;
             return;
         }
         base.WndProc(ref m);
+        // Windows wechselt zwischen hell und dunkel.
+        if (m.Msg == 0x1A && tabs != null && store.Settings.Theme == "system") ApplyTheme();
         // Der schmale Streifen über den Tabs vergrößert das Fenster nach oben.
         if (m.Msg == hitTest && m.Result == client && !fullscreen && WindowState == FormWindowState.Normal)
         {
@@ -174,7 +202,7 @@ internal sealed partial class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (e.CloseReason == CloseReason.UserClosing && downloads?.Active == true &&
+        if (!RestartWanted && e.CloseReason == CloseReason.UserClosing && downloads?.Active == true &&
             MessageBox.Show(this, "Ein Download läuft noch. Beim Schließen wird er abgebrochen.", Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.Cancel) e.Cancel = true;
         base.OnFormClosing(e);
         if (e.Cancel) return;
@@ -205,13 +233,13 @@ internal sealed partial class MainForm : Form
             Keys.Control | Keys.R or Keys.F5 => () => active?.Core?.Reload(),
             Keys.Alt | Keys.Left => () => active?.Core?.GoBack(),
             Keys.Alt | Keys.Right => () => active?.Core?.GoForward(),
-            Keys.Control | Keys.D => () => { if (active is { Url.Length: > 0, Player: false }) { store.ToggleBookmark(active.Url, active.Title); tabs.Changed(); } },
+            Keys.Control | Keys.D => () => { if (active is { Url.Length: > 0, Player: false }) { store.ToggleBookmark(active.Url, active.Title); tabs.Changed(); PushHome(); } },
             Keys.Control | Keys.H => () => Panel("history"),
             Keys.Control | Keys.J => () => Panel("downloads"),
             Keys.Control | Keys.Shift | Keys.O => () => Panel("bookmarks"),
             Keys.Control | Keys.Shift | Keys.V => () => Panel("videos"),
             Keys.Alt | Keys.Home => () => { if (store.Settings.HomeUrl is { } home) _ = tabs.Go(active, home); else _ = NewTab(); },
-            Keys.F11 => () => { SetFullscreen(!fullscreen); tabs.Arrange(); },
+            Keys.F11 => () => { if (tabs.LeaveFullscreen()) return; full = !full; SetFullscreen(full); tabs.Arrange(); },
             >= (Keys.Control | Keys.D1) and <= (Keys.Control | Keys.D8) => () => tabs.ActivateAt(e.KeyCode - Keys.D1),
             Keys.Control | Keys.D9 => () => tabs.ActivateAt(int.MaxValue),
             _ => null
@@ -222,8 +250,18 @@ internal sealed partial class MainForm : Form
         BeginInvoke(run);
     }
 
-    async Task NewTab() { await tabs!.Open(store.Settings.HomeUrl); FocusAddress(); }
-    void FocusAddress() { shell.View.Focus(); shell.Send(new() { ["type"] = "focus" }); }
+    /// <summary>Die Adressleiste bekommt den Fokus sofort und nicht erst, wenn die Startseite da ist. So geht kein Tastendruck verloren.</summary>
+    internal async Task NewTab(string? url = null)
+    {
+        var opening = tabs!.Open(url ?? store.Settings.HomeUrl, typing: true);
+        tabs.PushState();
+        FocusAddress();
+        PushHome();
+        await opening;
+    }
+    /// <summary>keep: weitertippen lassen, nichts neu markieren.</summary>
+    void FocusAddress(bool keep) { shell.View.Focus(); shell.Send(new() { ["type"] = "focus", ["keep"] = keep }); }
+    void FocusAddress() => FocusAddress(false);
     void Panel(string name) => shell.Send(new() { ["type"] = "panel", ["name"] = name });
 
     // ---------- Nachrichten der Oberfläche ----------
@@ -243,7 +281,7 @@ internal sealed partial class MainForm : Form
                 tabs.Place(new(Px("x") + shell.View.Left, Px("y") + shell.View.Top, Px("w"), Px("h")), Px("cover"));
                 break;
             case "window":
-                if (Text("action") == "close") Close();
+                if (Text("action") == "close") BeginInvoke(Close); // nicht im Ereignis der Ansicht, die dabei verschwindet
                 else if (Text("action") == "minimize") WindowState = FormWindowState.Minimized;
                 else WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
                 break;
@@ -270,7 +308,9 @@ internal sealed partial class MainForm : Form
             case "forget":
                 store.Forget(Text("url") is { Length: > 0 } one ? one : null);
                 if (Text("url").Length == 0) _ = environment == null ? null : shell.View.CoreWebView2.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.BrowsingHistory);
-                PushHistory("");
+                if (Text("url").Length == 0) tabs.Notice("Der Verlauf ist gelöscht.");
+                PushHistory(Text("query"));
+                PushHome();
                 break;
             case "home": PushHome(); break;
             case "manifest": if (tab != null) _ = tabs.FetchManifest(tab, Text("url")); break;

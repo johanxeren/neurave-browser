@@ -54,10 +54,10 @@ async function playDash(url) {
   player.addEventListener('error', e => { console.warn('Player', e.detail?.code, e.detail?.data); fail('Das Video konnte nicht geladen werden.'); });
   await player.attach(video);
   await player.load(url);
-  const tracks = [...new Map(player.getVariantTracks().map(t => [t.height, t])).values()].sort((a, b) => b.height - a.height);
-  const languages = [...new Set(player.getVariantTracks().map(t => t.language))];
-  menus({ entries: tracks.map((t, i) => [i, t.height + 'p']), set: i => { player.configure({ abr: { enabled: i < 0 } }); if (i >= 0) player.selectVariantTrack(tracks[i], true); } },
-    { entries: languages.map((language, i) => [i, language]), chosen: 0, set: i => player.selectAudioLanguage(languages[i]) });
+  const tracks = [...new Map(player.getVideoTracks().filter(t => t.height).map(t => [t.height, t])).values()].sort((a, b) => b.height - a.height);
+  const sounds = [...new Map(player.getAudioTracks().map(t => [t.language + '|' + (t.label || ''), t])).values()];
+  menus({ entries: tracks.map((t, i) => [i, t.height + 'p']), set: i => { player.configure({ abr: { enabled: i < 0 } }); if (i >= 0) player.selectVideoTrack(tracks[i], true); } },
+    { entries: sounds.map((t, i) => [i, t.label || t.language]), chosen: Math.max(0, sounds.findIndex(t => t.active)), set: i => player.selectAudioTrack(sounds[i]) });
 }
 function playFile(url) { video.src = route(url); menus({ entries: [], set() {} }, { entries: [], chosen: 0, set() {} }); dispose = () => video.removeAttribute('src'); }
 
@@ -67,7 +67,8 @@ async function start() {
   catch (error) { console.warn('Player', error.code, String(error.data || error)); fail('Das Video konnte nicht geladen werden.'); }
 }
 video.addEventListener('error', () => { if (source?.type === 'file') fail('Dieses Videoformat kann nicht abgespielt werden, oder der Link ist abgelaufen.'); });
-$('speed').onchange = () => { video.playbackRate = Number($('speed').value); };
+// Auch als Vorgabe setzen, sonst springt das Tempo nach „Erneut versuchen“ auf 1× zurück.
+$('speed').onchange = () => { video.defaultPlaybackRate = video.playbackRate = Number($('speed').value); };
 $('pip').onclick = () => video.requestPictureInPicture().catch(() => {});
 $('retry').onclick = start;
 addEventListener('keydown', e => {

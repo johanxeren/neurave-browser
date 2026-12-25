@@ -36,8 +36,9 @@ internal static partial class Sites
     {
         var text = (input ?? "").Trim();
         if (text.Length == 0) return null;
+        // Zugangsdaten in der Adresse weglassen. Die Seite fragt selbst danach, und an die Suchmaschine dürfen sie nie gehen.
+        if (IsWeb(text) && Uri.TryCreate(text, UriKind.Absolute, out var u)) return u.UserInfo.Length == 0 ? u.AbsoluteUri : new UriBuilder(u) { UserName = "", Password = "" }.Uri.AbsoluteUri;
         if (text.Length > 4096) text = text[..4096];
-        if (IsWeb(text) && Uri.TryCreate(text, UriKind.Absolute, out var u) && u.UserInfo.Length == 0) return u.AbsoluteUri;
         if (!text.Contains(' '))
         {
             if (Local().IsMatch(text) && Uri.TryCreate("http://" + text, UriKind.Absolute, out var local)) return local.AbsoluteUri;

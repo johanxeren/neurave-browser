@@ -10,6 +10,8 @@ namespace NeuraveBrowser;
 /// auf Dienste dieses PCs (127.0.0.1). Kein Mitschnitt; HTTPS bleibt Ende-zu-Ende verschlüsselt.</summary>
 internal sealed class DnsProxy(Settings settings) : IDisposable
 {
+    /// <summary>Endungen, die nur Router und Firmennetze kennen, etwa fritz.box und speedport.ip.</summary>
+    static readonly string[] LocalEndings = [".local", ".localdomain", ".box", ".ip", ".lan", ".home", ".home.arpa", ".internal", ".intranet", ".intern", ".corp"];
     static readonly string[] Resolvers = ["https://1.1.1.1/dns-query", "https://1.0.0.1/dns-query"];
     readonly TcpListener listener = new(IPAddress.Loopback, 0);
     readonly HttpClient doh = new(new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(3) }) { Timeout = TimeSpan.FromSeconds(5) };
@@ -45,7 +47,7 @@ internal sealed class DnsProxy(Settings settings) : IDisposable
         if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)) return [IPAddress.Loopback, IPAddress.IPv6Loopback];
         if (cache.TryGetValue(host, out var hit) && hit.until > Environment.TickCount64) return hit.addresses;
         // Namen ohne Punkt (fritz.box-Geräte, NAS) kennt nur das lokale Netz.
-        if (Mode == "secure" && host.Contains('.') && !host.EndsWith(".local") && !host.EndsWith(".box") && !host.EndsWith(".lan"))
+        if (Mode == "secure" && host.Contains('.') && !LocalEndings.Any(end => host.EndsWith(end, StringComparison.OrdinalIgnoreCase)))
         {
             var results = await Task.WhenAll(Ask(host, "A"), Ask(host, "AAAA"));
             if (results.All(r => r == null)) Interlocked.Exchange(ref secureFailedUntil, Environment.TickCount64 + 60_000);

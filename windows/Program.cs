@@ -24,6 +24,8 @@ internal static class Program
             {
                 using var pipe = new NamedPipeClientStream(".", Instance, PipeDirection.Out, PipeOptions.CurrentUserOnly);
                 pipe.Connect(3000);
+                // Nur so darf sich das offene Fenster nach vorne holen, sonst blinkt es bloß in der Taskleiste.
+                AllowSetForegroundWindow(-1);
                 using var writer = new StreamWriter(pipe);
                 writer.WriteLine(url ?? "");
             }
@@ -34,7 +36,13 @@ internal static class Program
         using var form = new MainForm(url);
         _ = Listen(form);
         Application.Run(form);
+        if (!form.RestartWanted) return;
+        mutex.Dispose();
+        System.Diagnostics.Process.Start(Environment.ProcessPath!)?.Dispose();
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool AllowSetForegroundWindow(int process);
 
     static async Task Listen(MainForm form)
     {

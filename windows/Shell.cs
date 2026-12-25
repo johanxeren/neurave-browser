@@ -17,6 +17,8 @@ internal sealed class Shell(string icons)
     /// <summary>Beantwortet /load und /write beim Speichern von Videos.</summary>
     public Func<CoreWebView2WebResourceRequestedEventArgs, Task>? Route;
     public event Action<JsonObject>? Message;
+    /// <summary>Der gemeinsame Prozess aller Ansichten ist weg. Danach hilft nur ein Neustart.</summary>
+    public event Action? Crashed;
     /// <summary>Für den Selbsttest: alles, was an die Oberfläche geht.</summary>
     public event Action<JsonObject>? Sent;
 
@@ -41,7 +43,7 @@ internal sealed class Shell(string icons)
         core.Settings.IsGeneralAutofillEnabled = false;
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Origin + "/")) e.Cancel = true; };
         core.NewWindowRequested += (_, e) => e.Handled = true;
-        core.ProcessFailed += (_, e) => { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) core.Reload(); };
+        core.ProcessFailed += (_, e) => { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) core.Reload(); else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) Crashed?.Invoke(); };
         ServeFiles(core, e => Route?.Invoke(e) ?? Task.CompletedTask);
         core.WebMessageReceived += (_, e) =>
         {
@@ -73,8 +75,9 @@ internal sealed class Shell(string icons)
             var path = Uri.UnescapeDataString(new Uri(e.Request.Uri).AbsolutePath);
             if (path is "/p" or "/load" or "/write" && stream != null)
             {
-                using var deferral = e.GetDeferral();
-                await stream(e);
+                // Wird der Tab währenddessen geschlossen, ist die Anfrage hinfällig. Das darf das Programm nicht stören.
+                try { using var deferral = e.GetDeferral(); await stream(e); }
+                catch (Exception x) when (x is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
                 return;
             }
             var file = path.StartsWith("/icon/") ? Path.Combine(icons, Path.GetFileName(path) + ".png") : Path.GetFullPath(Path.Combine(Root, path.TrimStart('/')));
@@ -88,7 +91,8 @@ internal sealed class Shell(string icons)
     public void Send(JsonObject message)
     {
         Sent?.Invoke(message);
-        if (!View.IsDisposed && View.CoreWebView2 is { } core) core.PostWebMessageAsJson(message.ToJsonString());
+        try { if (!View.IsDisposed && View.CoreWebView2 is { } core) core.PostWebMessageAsJson(message.ToJsonString()); }
+        catch (Exception x) when (x is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
     }
 
     async Task<JsonObject?> Ask(JsonObject request)

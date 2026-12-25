@@ -49,7 +49,7 @@ internal sealed class Downloads
     string Free(string path)
     {
         var free = path;
-        for (var n = 1; File.Exists(free) || File.Exists(free + ".teil") || items.Any(i => i.State == State.Running && i.Path == free); n++)
+        for (var n = 1; File.Exists(free) || File.Exists(free + ".teil") || items.Any(i => i.State is State.Running or State.Paused && i.Path == free); n++)
             free = Path.Combine(Path.GetDirectoryName(path)!, $"{Path.GetFileNameWithoutExtension(path)} ({n}){Path.GetExtension(path)}");
         return free;
     }
@@ -107,6 +107,7 @@ internal sealed class Downloads
         catch (Exception) when (stop.IsCancellationRequested) { }
         catch (HttpRequestException e) { Finish(item, e.StatusCode is { } status && (int)status is >= 400 and < 500 ? "expired" : "network"); }
         catch (Exception e) when (e is IOException or OperationCanceledException) { Finish(item, e is OperationCanceledException or HttpIOException or { InnerException: SocketException } ? "network" : "disk"); }
+        catch (Exception) { Finish(item, "network"); }
     }
 
     /// <summary>Netz und Datei für den Worker: /load holt ein Segment, /write schreibt ein Stück der fertigen Datei.</summary>
@@ -160,7 +161,11 @@ internal sealed class Downloads
             case "resume": item.Path = Free(item.Path); Start(item); break;
             case "cancel" when item.Page != null: item.Page.Cancel(); break;
             case "cancel": Cancel(item); break;
-            case "remove": items.Remove(item); break;
+            case "remove":
+                // Ein angehaltener Download würde sonst unsichtbar weiterbestehen und seine Teildatei liegen lassen.
+                if (item is { Page: { } page, State: State.Paused }) page.Cancel();
+                items.Remove(item);
+                break;
             case "show": if (File.Exists(item.Path)) Process.Start("explorer.exe", $"/select,\"{item.Path}\""); else notice("Die Datei liegt nicht mehr dort."); break;
         }
         Push();
@@ -179,9 +184,10 @@ internal sealed class Downloads
     public void Push()
     {
         foreach (var item in items)
-            if (item.Page is { } page)
-                (item.Received, item.Total, item.State) = (page.BytesReceived, (long)(page.TotalBytesToReceive ?? 0),
-                    page.State switch { CoreWebView2DownloadState.InProgress => State.Running, CoreWebView2DownloadState.Completed => State.Done, _ => page.CanResume ? State.Paused : State.Failed });
+            if (item.Page is { } page && item.State is State.Running or State.Paused)
+                try { (item.Received, item.Total, item.State) = (page.BytesReceived, (long)(page.TotalBytesToReceive ?? 0),
+                    page.State switch { CoreWebView2DownloadState.InProgress => State.Running, CoreWebView2DownloadState.Completed => State.Done, _ => page.CanResume ? State.Paused : State.Failed }); }
+                catch (Exception x) when (x is InvalidOperationException or System.Runtime.InteropServices.COMException) { item.State = State.Failed; }
         timer.Enabled = Active;
         shell.Send(new()
         {

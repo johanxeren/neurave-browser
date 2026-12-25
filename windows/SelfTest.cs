@@ -142,6 +142,22 @@ internal static class SelfTest
         tabs.Close(tabs.Active!);
         await check("Tab geschlossen", () => Is(tabs.All.Count == count));
 
+        // Neuer Tab: sofort tippen, während die Seite lädt und ihr eigenes Suchfeld ansteuert.
+        await Task.WhenAll(form.NewTab(site + "fokus"), Type());
+        async Task Type()
+        {
+            await Task.Delay(150);
+            foreach (var letter in "wetter")
+            {
+                await form.Ui.View.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.insertText", $$"""{"text":"{{letter}}"}""");
+                await Task.Delay(120);
+            }
+        }
+        await check("Neuer Tab: Seite geladen", async () => await Js("document.title") == "\"Fokus\"");
+        await Task.Delay(400);
+        await check("Neuer Tab: Getipptes steht in der Adressleiste", async () => await Ui("document.activeElement===input&&editing&&input.value") == "\"wetter\"");
+        tabs.Close(tabs.Active!);
+
         await tabs.Open(site + "leer");
         await check("Zweiter Tab lädt", async () => await Js("document.title") == "\"Leer\"");
         form.Data.Settings.AllowLocal = false;
@@ -196,6 +212,7 @@ internal static class SelfTest
                         """)),
                     "/rahmen" => ("text/html", "<!doctype html><script>fetch('/getarnt').then(r=>r.text());fetch('/film.m3u8')</script>"u8.ToArray()),
                     "/leer" => ("text/html", "<!doctype html><title>Leer</title>"u8.ToArray()),
+                    "/fokus" => ("text/html", "<!doctype html><title>Fokus</title><input autofocus><script>const i=document.querySelector('input');for(const t of [0,100,300,600])setTimeout(()=>i.focus(),t)</script>"u8.ToArray()),
                     "/getarnt" => ("text/plain", Encoding.UTF8.GetBytes(Manifest)),
                     "/film.m3u8" => ("application/vnd.apple.mpegurl", Encoding.UTF8.GetBytes(Manifest)),
                     "/ganz.m3u8" => ("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:1,\nfilm.mp4\n#EXT-X-ENDLIST\n"u8.ToArray()),

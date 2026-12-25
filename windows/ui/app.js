@@ -15,6 +15,8 @@ const bytes = n => n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : n
 
 let state = { tabs: [], active: null }, settings = {}, home = { bookmarks: [], frequent: [] }, downloads = [], historyItems = [];
 let panel = null, editing = false, overlay = null;
+/** Beim Tippen zeigt die Leiste die ganze Adresse, sonst nur das Wichtige. */
+const edit = on => { editing = on; $('field').classList.toggle('editing', on); };
 const media = new Map();
 const active = () => state.tabs.find(tab => tab.id === state.active);
 const videosOf = id => media.get(id)?.list() || [];
@@ -105,8 +107,15 @@ function chase(instant) {
   if (glider.style.width !== width) glider.style.width = width;
   glider.glide.to(node.offsetLeft, { instant: instant || glider.glide.target === 0 && !glider.dataset.set });
   glider.dataset.set = '1';
+  if (!held) reveal(node);
 }
 addEventListener('resize', () => chase(true));
+// Bei sehr vielen Tabs rollt die Leiste. Der aktive Tab bleibt dabei sichtbar.
+function reveal(node) {
+  if (node.offsetLeft < strip.scrollLeft) strip.scrollLeft = node.offsetLeft - 1;
+  else if (node.offsetLeft + node.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = node.offsetLeft + node.offsetWidth - strip.clientWidth + 1;
+}
+strip.addEventListener('wheel', e => { strip.scrollLeft += e.deltaY || e.deltaX; }, { passive: true });
 
 // Tabs mit der Maus sortieren: Der gehaltene Tab folgt der Hand, die anderen machen Platz.
 function grab(start, id, node) {
@@ -131,10 +140,11 @@ function grab(start, id, node) {
     const left = node.getBoundingClientRect().left;
     held = null; strip.classList.remove('sorting'); node.classList.remove('held');
     order.forEach(other => { other.style.transform = ''; });
-    if (to !== from) { const [tab] = state.tabs.splice(from, 1); state.tabs.splice(to, 0, tab); send('move', { tab: id, index: to }); }
+    const at = state.tabs.findIndex(tab => tab.id === id);
+    if (to !== from && at >= 0) { const [tab] = state.tabs.splice(at, 1); state.tabs.splice(to, 0, tab); send('move', { tab: id, index: to }); }
     renderTabs();
     // Der losgelassene Tab und die Fläche dahinter gleiten gemeinsam an ihren Platz.
-    const spot = left - strip.getBoundingClientRect().left;
+    const spot = left - strip.getBoundingClientRect().left + strip.scrollLeft;
     node.glide.to(0, { from: spot - node.offsetLeft }); glider.glide.to(node.offsetLeft, { from: spot });
   };
   addEventListener('pointermove', drag); addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
@@ -250,21 +260,30 @@ $('menu').onclick = () => togglePanel(MENU[panel] ? panel : lastMenu);
 // ---------- Adressleiste und Vorschläge ----------
 const input = $('input');
 let suggestions = [], picked = -1;
-input.onfocus = () => { editing = true; setTimeout(() => input.select()); };
-input.onblur = () => { editing = false; if (overlay === 'suggestions') closeOverlay(); renderBar(); };
-input.oninput = () => { picked = -1; const query = input.value.trim(); if (query) send('suggest', { query }); else closeOverlay(); };
+// Nimmt eine ladende Seite kurz den Fokus, gibt das Programm ihn sofort zurück. Getipptes darf dabei nicht verschwinden.
+let away = 0, pressed = false;
+addEventListener('pointerdown', () => { pressed = true; }, true);
+for (const event of ['pointerup', 'pointercancel']) addEventListener(event, () => { pressed = false; }, true);
+const quitInput = () => { clearTimeout(away); away = 0; edit(false); picked = -1; if (overlay === 'suggestions') closeOverlay(); renderBar(); };
+input.onfocus = () => {
+  if (away) { clearTimeout(away); away = 0; return; }
+  edit(true); picked = -1;
+  if (pressed) setTimeout(() => input.select()); else input.select();
+};
+input.onblur = () => { if (document.activeElement === input) { clearTimeout(away); away = setTimeout(quitInput, 250); } else quitInput(); };
+input.oninput = () => { edit(true); picked = -1; const query = input.value.trim(); if (query) send('suggest', { query }); else closeOverlay(); };
 input.onkeydown = e => {
-  if (e.key === 'Escape') { editing = false; input.blur(); }
+  if (e.key === 'Escape') { edit(false); input.blur(); }
   else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && overlay === 'suggestions') {
     e.preventDefault(); picked = (picked + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length + 1) % (suggestions.length + 1);
     if (picked === suggestions.length) picked = -1;
     showSuggestions();
   }
 };
-$('address').onsubmit = e => { e.preventDefault(); const value = picked >= 0 ? suggestions[picked].url : input.value; editing = false; input.blur(); send('navigate', { input: value }); };
+$('address').onsubmit = e => { e.preventDefault(); const value = picked >= 0 ? suggestions[picked].url : input.value; edit(false); input.blur(); send('navigate', { input: value }); };
 const pick = trail($('over'), '.row');
 function showSuggestions() {
-  openOverlay('suggestions', suggestions.map(item => el('button', { className: 'row', 'data-key': item.url, onmousedown: e => { e.preventDefault(); editing = false; input.blur(); send('navigate', { input: item.url }); } },
+  openOverlay('suggestions', suggestions.map(item => el('button', { className: 'row', 'data-key': item.url, onmousedown: e => { e.preventDefault(); edit(false); input.blur(); send('navigate', { input: item.url }); } },
     favicon(item.icon, hostOf(item.url)), el('span', { className: 'ellipsis' }, item.title || item.url), el('span', { className: 'muted ellipsis' }, item.url), item.bookmark && icon('bookmark'))));
   pick([...$('over').children].filter(node => !node.extra)[picked] || null);
 }
@@ -390,7 +409,7 @@ const PANELS = {
       const date = new Date(item.time), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(item.time).setHours(0, 0, 0, 0)) / 864e5);
       const day = days === 0 ? 'Heute' : days === 1 ? 'Gestern' : date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
       if (day !== last) out.push(el('div', { className: 'day', 'data-key': day }, last = day));
-      out.push(link(item, iconButton('close', 'Aus dem Verlauf entfernen', () => send('forget', { url: item.url }))));
+      out.push(link(item, iconButton('close', 'Aus dem Verlauf entfernen', () => send('forget', { url: item.url, query: $('panel').querySelector('.field')?.value || '' }))));
     }
     return out.length ? out : [empty('Keine Einträge gefunden.')];
   },
@@ -463,7 +482,7 @@ function render() { renderTabs(); renderBar(); renderHome(); renderPanel(); }
 // ---------- Nachrichten vom Programm ----------
 let mediaTimer;
 const receive = {
-  state(m) { state = m; for (const id of media.keys()) if (!m.tabs.some(t => t.id === id)) media.delete(id); render(); },
+  state(m) { if (m.active !== state.active) edit(false); state = m; for (const id of media.keys()) if (!m.tabs.some(t => t.id === id)) media.delete(id); render(); },
   settings(m) { settings = m; render(); },
   home(m) { home = m; renderHome(); renderPanel(); },
   history(m) { historyItems = m.items; renderPanel(); },
@@ -478,7 +497,7 @@ const receive = {
   save(m) { startSave(m); },
   'save.stop'(m) { stopSave(m.id); },
   suggestions(m) { if (!editing || m.query !== input.value.trim()) return; suggestions = m.items; if (suggestions.length) showSuggestions(); else closeOverlay(); },
-  focus() { input.focus(); input.select(); },
+  focus(m) { if (m.keep && editing) { input.focus(); return; } input.focus(); edit(true); input.select(); },
   panel(m) { togglePanel(m.name); },
   notice(m) { notice(m.text); },
   popup(m) {
