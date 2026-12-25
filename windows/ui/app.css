@@ -4,7 +4,8 @@ body { display: flex; flex-direction: column; overflow: hidden; background: var(
 /* Tabs und Fensterknöpfe in einer Zeile. Die freie Fläche verschiebt das Fenster. */
 #strip { display: flex; align-items: stretch; height: 38px; flex: none; padding-left: 8px; app-region: drag; }
 #strip button, .tab { app-region: no-drag; }
-#tabs { display: flex; position: relative; min-width: 0; padding: 1px 1px 4px; overflow: hidden; }
+#tabs { display: flex; position: relative; min-width: 0; padding: 1px 1px 4px; }
+#tabs.full { overflow: hidden; }
 #glider { position: absolute; left: 0; top: 1px; bottom: 4px; width: 0; border-radius: 9px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); will-change: transform; }
 .tab { position: relative; display: flex; align-items: center; gap: 9px; width: 212px; flex: 0 1 auto; min-width: 38px; padding: 0 5px 0 11px; border-radius: 9px; color: var(--muted); overflow: hidden; transition: color .16s, background-color .16s, scale .4s var(--spring); }
 .tab:hover { background: var(--hover); }

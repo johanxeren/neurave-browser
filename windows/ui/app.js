@@ -104,6 +104,9 @@ function chase(instant) {
   const node = tabNodes.get(state.active);
   glider.style.opacity = node ? 1 : 0;
   if (!node) return;
+  // Abgeschnitten wird nur, wenn die Tabs nicht mehr passen. Sonst fehlte beim Schließen kurz ein Stück.
+  const last = tabNodes.get(state.tabs.at(-1).id);
+  strip.classList.toggle('full', last.offsetLeft + last.offsetWidth > strip.clientWidth + 1);
   const width = node.offsetWidth + 'px';
   if (glider.style.width !== width) glider.style.width = width;
   glider.glide.to(node.offsetLeft, { instant: instant || glider.glide.target === 0 && !glider.dataset.set });
@@ -195,8 +198,7 @@ function renderBar() {
       move(videos.querySelector('.fill'), [{ clipPath: `inset(0 0 0 ${rest}px round 10px)` }, { clipPath: 'inset(0 0 0 0px round 10px)' }], 560, SPRING);
       move(videos.querySelector('.glyph'), [{ transform: `translateX(${rest}px)` }, { transform: 'none' }], 560, SPRING);
       move($('count'), [{ opacity: 0, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], 460, OUT, 90);
-      const ring = el('i', { className: 'ring' });
-      videos.append(ring); leave(ring, { opacity: 0, transform: 'scale(1.3, 1.7)' }, 900);
+      setTimeout(() => { const wave = el('i', { className: 'ring' }); videos.append(wave); leave(wave, { opacity: 0, transform: 'scale(1.3, 1.7)' }, 800); }, 240);
     }
   }
   renderRing();
