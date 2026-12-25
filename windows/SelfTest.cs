@@ -23,11 +23,14 @@ internal static class SelfTest
         {
             form.Data.Settings.AllowLocal = true;
             form.Data.Settings.SecureDns = false;
+            form.Data.Settings.StartPage = "own";
+            var trace = new JsonArray();
+            var pictures = Path.GetDirectoryName(Path.GetFullPath(report))!;
             var sent = new List<JsonObject>();
             form.Ui.Sent += m => sent.Add((JsonObject)m.DeepClone());
             form.Shown += async (_, _) =>
             {
-                try { await Steps(form, server.Port, sent, Check); }
+                try { await Steps(form, server.Port, sent, trace, pictures, Check); }
                 catch (Exception e) { results["Abbruch"] = e.ToString(); failed++; }
                 form.Close();
             };
@@ -41,6 +44,7 @@ internal static class SelfTest
                 if (!ok) failed++;
             }
             Application.Run(form);
+            if (failed > 0) results["Ablauf"] = trace;
         }
         results["Fehler"] = failed;
         File.WriteAllText(report, results.ToJsonString(new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
@@ -50,7 +54,7 @@ internal static class SelfTest
         return failed;
     }
 
-    static async Task Steps(MainForm form, int port, List<JsonObject> sent, Func<string, Func<Task<bool>>, Task> check)
+    static async Task Steps(MainForm form, int port, List<JsonObject> sent, JsonArray trace, string pictures, Func<string, Func<Task<bool>>, Task> check)
     {
         // Echte Domainnamen, weil allgemeine Ausblendregeln für reine IP-Adressen nicht gelten.
         string site = $"http://selbsttest.example:{port}/", other = $"http://rahmen.test:{port}/";
@@ -62,6 +66,17 @@ internal static class SelfTest
         await check("Oberfläche und Tab gestartet", () => Is(form.TabHost is { Active: not null }));
         await check("Werbefilter geladen", () => Is(form.Ui.EngineReady));
         var tabs = form.TabHost!;
+        tabs.Trace += line => trace.Add(line);
+        async Task Picture(string name)
+        {
+            await Task.Delay(700);
+            form.Activate();
+            var area = form.Bounds;
+            using var image = new Bitmap(area.Width, area.Height);
+            using (var g = Graphics.FromImage(image)) g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+            image.Save(Path.Combine(pictures, $"bild-{name}.png"), System.Drawing.Imaging.ImageFormat.Png);
+        }
+        async Task<string> Ui(string code) => await form.Ui.View.CoreWebView2.ExecuteScriptAsync(code);
         async Task<string> Js(string code) => tabs.Active?.Core is { } core ? await core.ExecuteScriptAsync(code) : "";
 
         await tabs.Go(tabs.Active, site);
@@ -72,6 +87,14 @@ internal static class SelfTest
         await check("Werbeskript blockiert", async () => await Js("window.werbung") == "\"blockiert\"" && tabs.Active!.Blocked > 0);
         await check("Werbefläche ausgeblendet", async () => await Js("getComputedStyle(document.querySelector('.ad-slot')).display") == "\"none\"");
         await check("Verlauf gespeichert", () => Is(form.Data.History("", 10).Any(v => v.Url == site && v.Title == "Selbsttest")));
+
+        await Ui("document.getElementById('videos').click()");
+        await Picture("videos");
+        await check("Seite und Seitenleiste überlappen nicht", async () => await Ui("(()=>{const p=document.getElementById('page').getBoundingClientRect(),s=document.getElementById('panel').getBoundingClientRect();return p.right<=s.left+1&&p.width>200})()") == "true");
+        form.WindowState = FormWindowState.Maximized;
+        await Picture("maximiert");
+        await check("Maximiert liegt nichts außerhalb des Bildschirms", () => Is(Screen.FromControl(form).WorkingArea.Contains(form.RectangleToScreen(form.ClientRectangle))));
+        form.WindowState = FormWindowState.Normal;
 
         var count = tabs.All.Count;
         await Js($"window.open('{other}leer')");
@@ -103,6 +126,7 @@ internal static class SelfTest
         var from = tabs.Active!;
         await tabs.Play(from, new() { ["url"] = site + "film.mp4", ["type"] = "file", ["title"] = "Test" });
         await check("Eigener Player spielt", async () => await Js("document.getElementById('video').currentTime > 0.3") == "true");
+        await Picture("player");
         tabs.Close(tabs.Active!);
         await check("Tab geschlossen", () => Is(tabs.All.Count == count));
 

@@ -1,12 +1,15 @@
 :root { color-scheme: dark; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; background: #0c0d10; color: #e9ebf0; font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+html, body { margin: 0; height: 100%; background: #0f1013; color: #e9ebf0; font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
 body { display: flex; flex-direction: column; }
 video { flex: 1; min-height: 0; width: 100%; background: #000; outline: 0; }
-#tools { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 9px 16px; background: #16181d; }
-label { display: flex; align-items: center; gap: 8px; color: #9aa2b1; }
-select, button { height: 30px; padding: 0 10px; border: 1px solid #363b46; border-radius: 7px; background: #2a2e37; color: #e9ebf0; font: inherit; }
-select:focus-visible, button:focus-visible { outline: 2px solid #5fd0bf; }
+#tools { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 9px 16px; background: #17181c; }
+label { display: flex; align-items: center; gap: 8px; color: #92959e; }
+select, button { height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: 10px; background: #26282f; color: #e9ebf0; font: inherit; }
+select:focus-visible, button:focus-visible { outline: 2px solid #b29cff; }
 #pip { margin-left: auto; }
-#error { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; background: #0c0d10; text-align: center; padding: 24px; }
+#error { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; background: #0f1013; text-align: center; padding: 24px; }
 #error p { max-width: 46ch; font-size: 15px; }
+video { animation: in .5s cubic-bezier(.2, .8, .2, 1); }
+@keyframes in { from { opacity: 0; transform: scale(.985); } }
+@media (prefers-reduced-motion: reduce) { video { animation: none; } }

@@ -11,7 +11,10 @@ internal sealed class Settings
     public bool RestoreSession { get; set; } = true;
     public bool SaveHistory { get; set; } = true;
     public bool SavePasswords { get; set; }
-    public string Search { get; set; } = "duckduckgo";
+    public string Search { get; set; } = "google";
+    /// <summary>google oder own (eigene Startseite mit Lesezeichen).</summary>
+    public string StartPage { get; set; } = "google";
+    [JsonIgnore] public string? HomeUrl => StartPage == "google" ? "https://www.google.com/" : null;
     public string Theme { get; set; } = "system";
     public HashSet<string> AdsAllowed { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> PopupsAllowed { get; set; } = new(StringComparer.OrdinalIgnoreCase);

@@ -112,11 +112,12 @@ test('Oberfläche: Werbeschutz antwortet, Videoliste, Vorschläge, keine Fehler'
     assert.ok((await ask(4, { op: 'cosmetics', url: 'https://news.example/', dom: { classes: ['ad-slot'], ids: [], hrefs: [] } })).styles.includes('.ad-slot'));
 
     const item = (title, url) => ({ title, url, icon: '' });
-    await push({ type: 'settings', adblock: true, secureDns: true, restoreSession: true, saveHistory: true, search: 'duckduckgo', theme: 'system', engine: 'ready', engineUpdated: 0, version: '1.0.0' });
+    await push({ type: 'settings', adblock: true, secureDns: true, restoreSession: true, saveHistory: true, search: 'google', startPage: 'google', theme: 'system', engine: 'ready', engineUpdated: 0, version: '1.0.0' });
     await push({ type: 'home', bookmarks: [item('Wikipedia', 'https://de.wikipedia.org/'), item('Tagesschau', 'https://www.tagesschau.de/')], frequent: [item('YouTube', 'https://www.youtube.com/'), item('GitHub', 'https://github.com/')] });
     const tab = { id: 'a', url: '', title: '', icon: '', loading: false, blocked: 0 };
     const state = tabs => ({ type: 'state', tabs, active: 'a', dns: 'secure', ads: true, popups: false, bookmarked: false });
     await push(state([tab, { ...tab, id: 'b', url: 'https://github.com/', title: 'GitHub', audible: true }]));
+    await page.waitForTimeout(600);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/start-${colorScheme}.png` });
     await push(state([{ ...tab, url: 'https://filme.example/film', title: '<img src=x onerror=alert(1)> Testfilm', blocked: 14, back: true }, { ...tab, id: 'b', url: 'https://github.com/', title: 'GitHub', audible: true }]));
     const read = name => readFileSync(join(clips, name), 'utf8');
@@ -126,7 +127,9 @@ test('Oberfläche: Werbeschutz antwortet, Videoliste, Vorschläge, keine Fehler'
     await report({ url: 'https://cdn.example/clips/film.mpd', body: read('film.mpd') });
     await report({ url: 'https://cdn.example/nur-adresse.m3u8' });
     await wait(() => sent.some(m => m.cmd === 'manifest' && m.url.endsWith('nur-adresse.m3u8')), 'Manifest wird nachgeladen');
+    assert.equal(await page.textContent('#count'), '3 Videos');
     await page.click('#videos');
+    await page.waitForTimeout(600);
     assert.equal(await page.locator('.video').count(), 3);
     const facts = await page.locator('.video .facts').allTextContents();
     assert.ok(facts.some(f => f.includes('bis 720p') && f.includes('HLS')), facts.join('|'));
@@ -138,14 +141,40 @@ test('Oberfläche: Werbeschutz antwortet, Videoliste, Vorschläge, keine Fehler'
     await page.fill('#input', 'git');
     await push({ type: 'suggestions', query: 'git', items: [item('GitHub', 'https://github.com/'), item('Git', 'https://git-scm.com/')] });
     await wait(() => sent.filter(m => m.cmd === 'place').at(-1).cover > 50, 'Vorschläge verdecken die Seite');
+    await page.waitForTimeout(300);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/suche-${colorScheme}.png` });
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     await wait(() => sent.some(m => m.cmd === 'navigate' && m.input === 'https://github.com/'), 'Vorschlag geöffnet');
     await wait(() => sent.filter(m => m.cmd === 'place').at(-1).cover === 0, 'Seite wieder frei');
-    for (const name of ['settings', 'history', 'downloads', 'bookmarks', 'shield']) { await page.click('#' + name); if (SHOTS && name !== 'history') await page.screenshot({ path: `${SHOTS}/${name}-${colorScheme}.png` }); }
+    // Menü mit drei Bereichen, danach Schutz.
+    await page.click('#menu');
+    for (const name of ['history', 'settings', 'bookmarks']) { await page.click(`#panel nav button[name=${name}]`); await page.waitForTimeout(400); if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${colorScheme}.png` }); }
+    await page.click('#shield');
+    await page.waitForTimeout(400);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/shield-${colorScheme}.png` });
+    await page.click('#shield');
+    await wait(async () => !(await page.isVisible('#panel')) && sent.filter(m => m.cmd === 'place').at(-1).w === 1280, 'Seitenleiste zu, Seite wieder breit');
+
     await push({ type: 'popup', tab: 'a', host: 'werbung.example', canOpen: true });
     await page.click('#over .button');
     await wait(() => sent.some(m => m.cmd === 'popup'), 'Popup geöffnet');
+    // Tabs: öffnen, sortieren, schließen. Die Fläche hinter dem aktiven Tab muss am Ende genau passen.
+    const three = ['a', 'b', 'c'].map(id => ({ ...tab, id, url: `https://${id}.example/`, title: 'Tab ' + id }));
+    const fits = () => page.evaluate(() => { const g = glider.getBoundingClientRect(), t = document.querySelector('.tab[aria-selected=true]').getBoundingClientRect(); return Math.abs(g.left - t.left) < 1 && Math.abs(g.width - t.width) < 1; });
+    await push(state(three));
+    await wait(fits, 'Fläche sitzt nach dem Öffnen');
+    await page.waitForTimeout(300);
+    const box = await page.locator('.tab').first().boundingBox();
+    await page.mouse.move(box.x + 60, box.y + 15); await page.mouse.down();
+    await page.mouse.move(box.x + 60 + box.width * 1.7, box.y + 15, { steps: 8 });
+    await page.waitForTimeout(250);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/ziehen-${colorScheme}.png`, clip: { x: 0, y: 0, width: 1280, height: 90 } });
+    await page.mouse.up();
+    await wait(() => sent.some(m => m.cmd === 'move' && m.tab === 'a' && m.index === 2), 'Tab verschoben');
+    await wait(fits, 'Fläche sitzt nach dem Sortieren');
+    assert.deepEqual(await page.locator('.tab .title').allTextContents(), ['Tab b', 'Tab c', 'Tab a']);
+    await push(state([three[1], three[0]]));
+    await wait(async () => await page.locator('.tab').count() === 2 && await fits(), 'Tab geschlossen');
     assert.deepEqual(problems, []);
     await page.close();
   }

@@ -14,7 +14,7 @@ internal sealed class Tab
     public CoreWebView2? Core => View?.CoreWebView2;
     public string Url = "", Title = "", Icon = "", Pending = "", BlockedPopup = "", Intent = "";
     public long IntentUntil, LastActive = Environment.TickCount64;
-    public bool Loading, CheckRedirect, Audible, Muted, Player;
+    public bool Loading, Audible, Muted, Player;
     public int Blocked;
     public JsonObject? Video;
     public MediaHeaders Headers = new("", "", "");
@@ -35,6 +35,8 @@ internal sealed class Tabs : IDisposable
     readonly MediaClient media;
     readonly CoreWebView2Environment environment;
     readonly string icons, script;
+    /// <summary>Reine Werbedomains aus den Filterlisten, für Weiterleitungen und neue Fenster.</summary>
+    readonly HashSet<string> adHosts;
     readonly List<Tab> tabs = [];
     readonly Stack<SavedTab> closed = new();
     readonly System.Windows.Forms.Timer push = new() { Interval = 60 }, sleep = new() { Interval = 60_000 };
@@ -46,12 +48,15 @@ internal sealed class Tabs : IDisposable
     public IReadOnlyList<Tab> All => tabs;
     public event Action<bool>? Fullscreen;
     public event Action<KeyEventArgs>? Key;
+    /// <summary>Ablauf für den Selbsttest.</summary>
+    public event Action<string>? Trace;
 
     public Tabs(Control owner, Shell shell, Store store, DnsProxy proxy, CoreWebView2Environment environment, string icons)
     {
         (this.owner, this.shell, this.store, this.proxy, this.environment, this.icons) = (owner, shell, store, proxy, environment, icons);
         media = new(proxy);
         script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui", "vendor", "detect.js"));
+        adHosts = new(File.ReadLines(Path.Combine(AppContext.BaseDirectory, "ui", "vendor", "hosts.txt")), StringComparer.OrdinalIgnoreCase);
         owner.Controls.Add(panel);
         push.Tick += (_, _) => { push.Stop(); PushState(); };
         sleep.Tick += (_, _) => Sleep();
@@ -127,7 +132,7 @@ internal sealed class Tabs : IDisposable
         if (tab == Active) { Active = null; if (pageFullscreen) SetFullscreen(false); }
         if (tab.View != null) { panel.Controls.Remove(tab.View); tab.View.Dispose(); }
         shell.Send(new() { ["type"] = "tab.closed", ["tab"] = tab.Id });
-        if (tabs.Count == 0) _ = Open(null); else if (Active == null) _ = Activate(tabs[Math.Min(index, tabs.Count - 1)]);
+        if (tabs.Count == 0) _ = Open(store.Settings.HomeUrl); else if (Active == null) _ = Activate(tabs[Math.Min(index, tabs.Count - 1)]);
         Changed();
     }
 
@@ -182,7 +187,7 @@ internal sealed class Tabs : IDisposable
         core.IsDocumentPlayingAudioChanged += (_, _) => { tab.Audible = core.IsDocumentPlayingAudio; Changed(); };
         core.IsMutedChanged += (_, _) => { tab.Muted = core.IsMuted; Changed(); };
         core.WindowCloseRequested += (_, _) => Close(tab);
-        core.NavigationCompleted += (_, _) => { tab.Loading = false; Changed(); };
+        core.NavigationCompleted += (_, e) => { Trace?.Invoke($"Fertig {core.Source}: {e.WebErrorStatus}"); tab.Loading = false; Changed(); };
         core.ProcessFailed += (_, e) =>
         {
             if (e.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive or CoreWebView2ProcessFailedKind.BrowserProcessExited)) return;
@@ -291,24 +296,14 @@ internal sealed class Tabs : IDisposable
         var url = e.Request.Uri;
         if (!Sites.IsWeb(url) || !Protected(tab)) return;
         var kind = Kind(e.ResourceContext);
-        var main = kind == "sub_frame" && url == tab.Pending;
-        if (main && !tab.CheckRedirect) return;
+        if (kind == "sub_frame" && url == tab.Pending) return; // Die Seite selbst prüft OnNavigation.
         using var deferral = e.GetDeferral();
         try
         {
-            var (block, contentType, body) = await shell.Match(url, tab.Url.Length > 0 ? tab.Url : tab.Pending, main ? "main_frame" : kind);
-            if (block && main && Wanted(tab, url)) return;
+            var (block, contentType, body) = await shell.Match(url, tab.Url.Length > 0 ? tab.Url : tab.Pending, kind);
             if (block)
             {
-                // 204 bricht eine Weiterleitung ab und lässt die aktuelle Seite stehen. Anmeldungen per Formular bleiben unberührt.
-                if (main)
-                {
-                    e.Response = environment.CreateWebResourceResponse(null, 204, "No Content", "");
-                    tab.BlockedPopup = url;
-                    tab.Loading = false;
-                    shell.Send(new() { ["type"] = "popup", ["tab"] = tab.Id, ["host"] = Sites.Host(url), ["canOpen"] = true, ["redirect"] = true });
-                }
-                else if (kind == "sub_frame") e.Response = environment.CreateWebResourceResponse(new MemoryStream("<!doctype html>"u8.ToArray()), 200, "OK", "Content-Type: text/html");
+                if (kind == "sub_frame") e.Response = environment.CreateWebResourceResponse(new MemoryStream("<!doctype html>"u8.ToArray()), 200, "OK", "Content-Type: text/html");
                 else e.Response = environment.CreateWebResourceResponse(null, 403, "Blocked", "Content-Type: text/plain");
                 tab.Blocked++;
                 Changed();
@@ -347,13 +342,28 @@ internal sealed class Tabs : IDisposable
     {
         var url = e.Uri;
         if (url.StartsWith(Shell.Origin, StringComparison.OrdinalIgnoreCase)) { e.Cancel = true; return; }
+        Trace?.Invoke($"Navigation {url} (Klick {e.IsUserInitiated}, Weiterleitung {e.IsRedirected}, {e.NavigationKind}) von {tab.Url}");
+        // Ein Klick allein genügt nicht als Freigabe, denn Werbung hängt sich oft an Klicks auf die Seite.
+        // Eigene Eingaben stehen schon in tab.Url, angeklickte Links in tab.Intent. Formulare an andere Ziele laufen ungestört weiter.
+        if (e.NavigationKind == CoreWebView2NavigationKind.NewDocument && tab.Url.Length > 0 && Protected(tab) && IsAd(url) && Sites.Site(url) != Sites.Site(tab.Url) && !Wanted(tab, url))
+        {
+            e.Cancel = true;
+            tab.BlockedPopup = url;
+            tab.Blocked++;
+            shell.Send(new() { ["type"] = "popup", ["tab"] = tab.Id, ["host"] = Sites.Host(url), ["canOpen"] = true, ["redirect"] = true });
+            Changed();
+            return;
+        }
         tab.Pending = url;
-        // Fremde Ziele prüfen. Ein Klick allein genügt nicht als Freigabe, denn Werbung hängt sich oft an Klicks auf die Seite.
-        // Eigene Eingaben stehen schon in tab.Url, angeklickte Links in tab.Intent (siehe OnRequest).
-        tab.CheckRedirect = !e.IsRedirected && e.NavigationKind == CoreWebView2NavigationKind.NewDocument && tab.Url.Length > 0 && Sites.IsWeb(url) && Sites.Site(url) != Sites.Site(tab.Url);
         tab.Loading = true;
         if (Sites.IsWeb(url) && store.Settings.Adblock && !store.Settings.AdsAllowed.Contains(Sites.Host(url))) tab.Cosmetics = shell.Cosmetics(url, null);
         Changed();
+    }
+
+    bool IsAd(string url)
+    {
+        for (var host = Sites.Host(url); host.Contains('.'); host = host[(host.IndexOf('.') + 1)..]) if (adHosts.Contains(host)) return true;
+        return false;
     }
 
     static bool Wanted(Tab tab, string url) => url == tab.Intent && Environment.TickCount64 < tab.IntentUntil;
@@ -369,7 +379,7 @@ internal sealed class Tabs : IDisposable
             var allowed = store.Settings.PopupsAllowed.Contains(Sites.Host(tab.Url));
             var intended = Wanted(tab, url);
             var open = allowed || e.IsUserInitiated && web && (intended || Sites.IsLogin(url) || Sites.Site(url) == Sites.Site(tab.Url));
-            if (open && web && !allowed && Protected(tab)) open = !(await shell.Match(url, tab.Url, "main_frame")).block;
+            if (open && web && !allowed && !intended && Protected(tab)) open = !IsAd(url);
             if (!open)
             {
                 if (web) tab.BlockedPopup = url;
@@ -504,11 +514,12 @@ internal sealed class Tabs : IDisposable
                 ["back"] = t.Core?.CanGoBack == true, ["forward"] = t.Core?.CanGoForward == true, ["audible"] = t.Audible, ["muted"] = t.Muted,
                 ["popup"] = t.BlockedPopup.Length > 0, ["asleep"] = t.View == null && t.Url.Length > 0
             });
+        owner.Text = Active is { Title.Length: > 0 } named ? named.Title + " – Neurave Browser" : "Neurave Browser";
         var url = Active is { Player: false } a ? a.Url : "";
         var host = Sites.Host(url);
         shell.Send(new()
         {
-            ["type"] = "state", ["tabs"] = list, ["active"] = Active?.Id, ["bookmarked"] = store.IsBookmarked(url), ["dns"] = proxy.Mode,
+            ["type"] = "state", ["tabs"] = list, ["active"] = Active?.Id, ["bookmarked"] = store.IsBookmarked(url), ["dns"] = proxy.Mode, ["maximized"] = owner is Form { WindowState: FormWindowState.Maximized },
             ["ads"] = !store.Settings.AdsAllowed.Contains(host), ["popups"] = store.Settings.PopupsAllowed.Contains(host)
         });
         var saved = tabs.Where(t => !t.Player && Sites.IsWeb(t.Url)).ToList();

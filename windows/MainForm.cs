@@ -53,7 +53,8 @@ internal sealed partial class MainForm : Form
         shell.Message += OnMessage;
         shell.View.KeyDown += (_, e) => OnKey(e);
         downloadTimer.Tick += (_, _) => PushDownloads();
-        Resize += (_, _) => tabs?.Arrange();
+        Resize += (_, _) => { FitEdge(); tabs?.Arrange(); tabs?.Changed(); };
+        FitEdge();
     }
 
     protected override async void OnLoad(EventArgs e)
@@ -73,7 +74,7 @@ internal sealed partial class MainForm : Form
             tabs.Key += OnKey;
             tabs.Downloading += OnDownload;
             if (store.Settings.RestoreSession) tabs.Restore(store.Session);
-            if (firstUrl != null || tabs.All.Count == 0) await tabs.Open(firstUrl);
+            if (firstUrl != null || tabs.All.Count == 0) await tabs.Open(firstUrl ?? store.Settings.HomeUrl);
             if (helloSeen) Hello();
         }
         catch (Exception x) when (x is WebView2RuntimeNotFoundException or COMException or UnauthorizedAccessException or IOException)
@@ -100,6 +101,43 @@ internal sealed partial class MainForm : Form
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
 
+    [StructLayout(LayoutKind.Sequential)]
+    struct Rect { public int Left, Top, Right, Bottom; }
+
+    /// <summary>Entfernt nur die Titelleiste. Rahmen, Schatten, Einrasten und runde Ecken macht weiter Windows.</summary>
+    protected override void WndProc(ref Message m)
+    {
+        const int calculateSize = 0x83, hitTest = 0x84, client = 1, top = 12, topLeft = 13, topRight = 14;
+        if (m.Msg == calculateSize && m.WParam != 0 && !fullscreen)
+        {
+            var before = Marshal.PtrToStructure<Rect>(m.LParam).Top;
+            base.WndProc(ref m);
+            var rect = Marshal.PtrToStructure<Rect>(m.LParam);
+            // Maximierte Fenster ragen um die Rahmenbreite über den Bildschirm hinaus.
+            rect.Top = before + (IsZoomed(Handle) ? SystemInformation.FrameBorderSize.Height + SystemInformation.BorderSize.Height * 4 : 0);
+            Marshal.StructureToPtr(rect, m.LParam, false);
+            m.Result = 0;
+            return;
+        }
+        base.WndProc(ref m);
+        // Der schmale Streifen über den Tabs vergrößert das Fenster nach oben.
+        if (m.Msg == hitTest && m.Result == client && !fullscreen && WindowState == FormWindowState.Normal)
+        {
+            var x = (short)(m.LParam.ToInt64() & 0xffff) - Left;
+            m.Result = x < 12 ? topLeft : x > Width - 12 ? topRight : top;
+        }
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsZoomed(nint window);
+
+    void FitEdge()
+    {
+        var edge = fullscreen || WindowState == FormWindowState.Maximized ? 0 : LogicalToDeviceUnits(5);
+        if (Padding.Top != edge) Padding = new(0, edge, 0, 0);
+    }
+
     CoreWebView2PreferredColorScheme Scheme() => store.Settings.Theme switch { "dark" => CoreWebView2PreferredColorScheme.Dark, "light" => CoreWebView2PreferredColorScheme.Light, _ => CoreWebView2PreferredColorScheme.Auto };
 
     void ApplyTheme()
@@ -111,10 +149,7 @@ internal sealed partial class MainForm : Form
         };
         var on = dark ? 1 : 0;
         _ = DwmSetWindowAttribute(Handle, 20, ref on, 4);
-        // Titelleiste in der Farbe der Tableiste (ab Windows 11).
-        var color = dark ? Color.FromArgb(22, 24, 29) : Color.FromArgb(226, 229, 234);
-        var bgr = ColorTranslator.ToWin32(color);
-        _ = DwmSetWindowAttribute(Handle, 35, ref bgr, 4);
+        var color = dark ? Color.FromArgb(15, 16, 19) : Color.FromArgb(236, 238, 241);
         BackColor = shell.View.DefaultBackgroundColor = color;
     }
 
@@ -136,6 +171,7 @@ internal sealed partial class MainForm : Form
             Bounds = normalBounds;
             if (wasMaximized) WindowState = FormWindowState.Maximized;
         }
+        FitEdge();
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -175,6 +211,7 @@ internal sealed partial class MainForm : Form
             Keys.Control | Keys.J => () => Panel("downloads"),
             Keys.Control | Keys.Shift | Keys.O => () => Panel("bookmarks"),
             Keys.Control | Keys.Shift | Keys.V => () => Panel("videos"),
+            Keys.Alt | Keys.Home => () => { if (store.Settings.HomeUrl is { } home) _ = tabs.Go(active, home); else _ = NewTab(); },
             Keys.F11 => () => { SetFullscreen(!fullscreen); tabs.Arrange(); },
             >= (Keys.Control | Keys.D1) and <= (Keys.Control | Keys.D8) => () => tabs.ActivateAt(e.KeyCode - Keys.D1),
             Keys.Control | Keys.D9 => () => tabs.ActivateAt(int.MaxValue),
@@ -186,7 +223,7 @@ internal sealed partial class MainForm : Form
         BeginInvoke(run);
     }
 
-    async Task NewTab() { await tabs!.Open(null); FocusAddress(); }
+    async Task NewTab() { await tabs!.Open(store.Settings.HomeUrl); FocusAddress(); }
     void FocusAddress() { shell.View.Focus(); shell.Send(new() { ["type"] = "focus" }); }
     void Panel(string name) => shell.Send(new() { ["type"] = "panel", ["name"] = name });
 
@@ -204,7 +241,12 @@ internal sealed partial class MainForm : Form
             case "place":
                 var dpr = Number("dpr");
                 int Px(string name) => (int)Math.Round(Number(name) * dpr);
-                tabs.Place(new(Px("x"), Px("y"), Px("w"), Px("h")), Px("cover"));
+                tabs.Place(new(Px("x") + shell.View.Left, Px("y") + shell.View.Top, Px("w"), Px("h")), Px("cover"));
+                break;
+            case "window":
+                if (Text("action") == "close") Close();
+                else if (Text("action") == "minimize") WindowState = FormWindowState.Minimized;
+                else WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
                 break;
             case "new": _ = NewTab(); break;
             case "open": if (Sites.IsWeb(Text("url"))) _ = tabs.Open(Text("url"), m["background"]?.GetValue<bool>() != true, tab); break;
@@ -274,7 +316,7 @@ internal sealed partial class MainForm : Form
         shell.Send(new()
         {
             ["type"] = "settings", ["adblock"] = s.Adblock, ["secureDns"] = s.SecureDns, ["allowLocal"] = s.AllowLocal, ["restoreSession"] = s.RestoreSession,
-            ["saveHistory"] = s.SaveHistory, ["savePasswords"] = s.SavePasswords, ["search"] = s.Search, ["theme"] = s.Theme,
+            ["saveHistory"] = s.SaveHistory, ["savePasswords"] = s.SavePasswords, ["search"] = s.Search, ["theme"] = s.Theme, ["startPage"] = s.StartPage,
             ["engine"] = shell.EngineStatus, ["engineUpdated"] = shell.EngineUpdated, ["version"] = Application.ProductVersion.Split('+')[0]
         });
     }
@@ -282,7 +324,11 @@ internal sealed partial class MainForm : Form
     void Setting(string name, JsonNode? value)
     {
         var s = store.Settings;
-        if (name is "search" or "theme") { var text = value!.GetValue<string>(); if (name == "search") s.Search = text; else s.Theme = text; }
+        if (name is "search" or "theme" or "startPage")
+        {
+            var text = value!.GetValue<string>();
+            if (name == "search") s.Search = text; else if (name == "theme") s.Theme = text; else s.StartPage = text;
+        }
         else
         {
             var on = value!.GetValue<bool>();

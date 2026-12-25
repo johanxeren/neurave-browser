@@ -45,11 +45,11 @@ internal static partial class Sites
         }
         return search switch
         {
-            "google" => "https://www.google.com/search?q=",
+            "duckduckgo" => "https://duckduckgo.com/?q=",
             "startpage" => "https://www.startpage.com/do/search?q=",
             "ecosia" => "https://www.ecosia.org/search?q=",
             "bing" => "https://www.bing.com/search?q=",
-            _ => "https://duckduckgo.com/?q="
+            _ => "https://www.google.com/search?q="
         } + Uri.EscapeDataString(text);
     }
 }

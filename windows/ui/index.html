@@ -6,23 +6,29 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div id="tabs" role="tablist" aria-label="Tabs"></div>
+<header id="strip">
+  <div id="tabs" role="tablist" aria-label="Tabs"><div id="glider"></div></div>
+  <button id="newtab" title="Neuer Tab (Strg+T)" aria-label="Neuer Tab"></button>
+  <div id="window">
+    <button id="minimize" title="Minimieren" aria-label="Minimieren"></button>
+    <button id="maximize" title="Maximieren" aria-label="Maximieren"></button>
+    <button id="quit" title="Schließen" aria-label="Fenster schließen"></button>
+  </div>
+</header>
 <div id="bar">
-  <button id="back" title="Zurück (Alt+Links)"></button>
-  <button id="forward" title="Vorwärts (Alt+Rechts)"></button>
-  <button id="reload" title="Neu laden (F5)"></button>
+  <button id="back" title="Zurück (Alt+Links)" aria-label="Zurück"></button>
+  <button id="forward" title="Vorwärts (Alt+Rechts)" aria-label="Vorwärts"></button>
+  <button id="reload"></button>
   <form id="address" autocomplete="off">
-    <button type="button" id="shield" title="Schutz auf dieser Seite"></button>
+    <button type="button" id="shield" title="Schutz auf dieser Seite" aria-label="Schutz auf dieser Seite"></button>
     <input id="input" spellcheck="false" aria-label="Adresse oder Suche" placeholder="Suchen oder Adresse eingeben">
-    <button type="button" id="star" title="Lesezeichen (Strg+D)"></button>
+    <button type="button" id="star" title="Lesezeichen (Strg+D)" aria-label="Lesezeichen"></button>
+    <div id="progress"></div>
   </form>
-  <button id="videos" title="Erkannte Videos (Strg+Umschalt+V)"></button>
-  <button id="bookmarks" title="Lesezeichen (Strg+Umschalt+O)"></button>
-  <button id="history" title="Verlauf (Strg+H)"></button>
-  <button id="downloads" title="Downloads (Strg+J)"></button>
-  <button id="settings" title="Einstellungen"></button>
+  <button id="videos" title="Erkannte Videos (Strg+Umschalt+V)"><span class="glyph"></span><span class="grow"><span id="count"></span></span></button>
+  <button id="downloads" title="Downloads (Strg+J)" aria-label="Downloads" hidden></button>
+  <button id="menu" title="Lesezeichen, Verlauf und Einstellungen" aria-label="Menü"></button>
 </div>
-<div id="progress"></div>
 <main>
   <section id="page"><div id="home"></div></section>
   <aside id="panel" hidden></aside>

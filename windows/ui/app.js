@@ -17,6 +17,7 @@ const PATHS = {
   shield: 'M8 2 3 4v4c0 3 2 5 5 6 3-1 5-3 5-6V4z', star: 'm8 2 1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z',
   video: 'M2.5 3.5h11v9h-11zM7 6l3 2-3 2z', bookmark: 'M4 2.5h8v11L8 10.500l-4 3z', history: 'M8 4.500V8l2.500 1.500M2.500 8A5.500 5.500 0 1 0 4.500 3.800M2.500 2.500v2.500H5',
   download: 'M8 2.500v7M5 7l3 3 3-3M3 13h10', settings: 'M2.500 5h6M11.500 5h2M2.500 11h2M7.500 11h6M10 3.500v3M6 9.500v3', play: 'M5 3.500v9l7-4.500z', copy: 'M6 6h7.500v7.500H6zM10 6V2.500H2.500V10H6',
+  menu: 'M2.500 5h11M2.500 11h11', minimize: 'M3.500 8h9', maximize: 'M4 4h8v8H4z', restore: 'M3.500 5.500h7v7h-7zM6 5.500v-2h6.500V10h-2',
   sound: 'M3 6.500v3h2l3 2.500V4L5 6.500zM10.500 6a3 3 0 0 1 0 4M12 4.200a5.500 5.500 0 0 1 0 7.600', mute: 'M3 6.500v3h2l3 2.500V4L5 6.500zM10.500 6.500l3 3m0-3-3 3', search: 'M7 2.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9M10.300 10.300 13.500 13.500', open: 'M9 3h4v4M13 3 7.500 8.500M11 9v4H3V5h4'
 };
 function icon(name) {
@@ -32,6 +33,20 @@ function favicon(name, label) {
   const image = el('img', { className: 'icon', src: '/icon/' + encodeURIComponent(name), alt: '' });
   image.addEventListener('error', () => image.replaceWith(letter()), { once: true });
   return image;
+}
+/** Bewegung: kurz, unterbrechbar und abgeschaltet, wenn Windows Animationen reduziert. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const OUT = 'cubic-bezier(.2,.8,.2,1)', SPRING = getComputedStyle(document.documentElement).getPropertyValue('--spring');
+const move = (node, frames, duration = 220, easing = OUT, delay = 0) => calm.matches ? { finished: Promise.resolve(), cancel() {} } : node.animate(frames, { duration, easing, delay, fill: 'backwards' });
+const enter = (nodes, y = 8) => [...nodes].slice(0, 12).forEach((node, i) => move(node, [{ opacity: 0, transform: `translateY(${y}px)` }, {}], 260, OUT, i * 22));
+/** Tauscht ein Symbol mit kurzer Drehung aus, aber nur wenn es sich wirklich ändert. */
+function swap(node, name) {
+  if (node.dataset.icon === name) return;
+  const first = !node.dataset.icon;
+  node.dataset.icon = name;
+  const next = icon(name);
+  node.replaceChildren(next);
+  if (!first) move(next, [{ opacity: 0, transform: 'rotate(-70deg) scale(.6)' }, {}], 240);
 }
 const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const iconButton = (name, title, onclick) => el('button', { className: 'iconbutton', title, 'aria-label': title, onclick: e => { e.stopPropagation(); onclick(e); } }, icon(name));
@@ -56,49 +71,157 @@ async function startEngine() {
 }
 
 // ---------- Tableiste ----------
-let dragged = null;
-function renderTabs() {
-  const nodes = state.tabs.map((tab, index) => {
-    const name = tab.title || hostOf(tab.url) || 'Neuer Tab';
-    const node = el('div', { className: 'tab' + (tab.asleep ? ' asleep' : ''), role: 'tab', title: name, tabIndex: tab.id === state.active ? 0 : -1, draggable: true, 'aria-selected': String(tab.id === state.active),
-      onmousedown: e => { if (e.button === 0 && !e.target.closest('button')) send('activate', { tab: tab.id }); if (e.button === 1) e.preventDefault(); },
-      onauxclick: e => { if (e.button === 1) send('close', { tab: tab.id }); },
-      onkeydown: e => { if (e.key === 'Enter' && e.target === node) send('activate', { tab: tab.id }); },
-      ondragstart: () => { dragged = tab.id; }, ondragover: e => { e.preventDefault(); node.classList.add('drop'); }, ondragleave: () => node.classList.remove('drop'),
-      ondrop: () => { if (dragged && dragged !== tab.id) { const from = state.tabs.findIndex(t => t.id === dragged); send('move', { tab: dragged, index: from < index ? index - 1 : index }); } dragged = null; } },
-      tab.loading ? el('span', { className: 'icon spin' }) : tab.player ? icon('play') : favicon(tab.icon, hostOf(tab.url)),
-      el('span', { className: 'title ellipsis' }, name),
-      (tab.audible || tab.muted) && el('button', { className: 'sound', title: tab.muted ? 'Ton an' : 'Stummschalten', onclick: () => send('mute', { tab: tab.id }) }, icon(tab.muted ? 'mute' : 'sound')),
-      el('button', { className: 'close', title: 'Schließen (Strg+W)', 'aria-label': 'Tab schließen', onclick: () => send('close', { tab: tab.id }) }, icon('close')));
-    return node;
-  });
-  $('tabs').replaceChildren(...nodes, el('button', { id: 'newtab', title: 'Neuer Tab (Strg+T)', 'aria-label': 'Neuer Tab', onclick: () => send('new') }, icon('plus')));
+const strip = $('tabs'), glider = $('glider'), tabNodes = new Map();
+let held = null;
+function createTab(id) {
+  const face = el('span', { className: 'face' }), title = el('span', { className: 'title ellipsis' });
+  const sound = el('button', { className: 'sound', onclick: () => send('mute', { tab: id }) });
+  const close = el('button', { className: 'close', title: 'Schließen (Strg+W)', 'aria-label': 'Tab schließen', onclick: () => send('close', { tab: id }) }, icon('close'));
+  const node = el('div', { className: 'tab', role: 'tab', onauxclick: e => { if (e.button === 1) send('close', { tab: id }); }, onmousedown: e => { if (e.button === 1) e.preventDefault(); },
+    onkeydown: e => { if (e.key === 'Enter' && e.target === node) send('activate', { tab: id }); }, onpointerdown: e => { if (e.button === 0 && !e.target.closest('button')) grab(e, id, node); } }, face, title, sound, close);
+  return Object.assign(node, { parts: { face, title, sound } });
 }
+function renderTabs() {
+  const fresh = tabNodes.size > 0;
+  for (const [id, node] of tabNodes) if (!state.tabs.some(tab => tab.id === id)) {
+    tabNodes.delete(id);
+    node.style.pointerEvents = 'none';
+    const width = node.offsetWidth + 'px';
+    move(node, [{ width, minWidth: 0, opacity: 1 }, { width: 0, minWidth: 0, paddingInline: 0, opacity: 0 }], 200).finished.then(() => node.remove(), () => node.remove());
+    chase();
+  }
+  let previous = glider;
+  for (const tab of state.tabs) {
+    let node = tabNodes.get(tab.id);
+    const created = !node;
+    if (created) tabNodes.set(tab.id, node = createTab(tab.id));
+    if (!held && previous.nextElementSibling !== node) {
+      while (previous.nextElementSibling && ![...tabNodes.values()].includes(previous.nextElementSibling)) previous = previous.nextElementSibling;
+      if (previous.nextElementSibling !== node) previous.after(node);
+    }
+    previous = node;
+    if (created && fresh) { move(node, [{ width: 0, minWidth: 0, paddingInline: 0, opacity: 0 }, {}], 260); chase(); }
+    const { face, title, sound } = node.parts, name = tab.title || hostOf(tab.url) || 'Neuer Tab', selected = tab.id === state.active;
+    node.classList.toggle('asleep', !!tab.asleep);
+    if (title.textContent !== name) { title.textContent = name; node.title = name; }
+    if (node.getAttribute('aria-selected') !== String(selected)) { node.setAttribute('aria-selected', String(selected)); node.tabIndex = selected ? 0 : -1; chase(); }
+    const look = tab.loading ? 'spin' : tab.player ? 'play' : 'icon:' + tab.icon + hostOf(tab.url);
+    if (face.dataset.look !== look) {
+      const old = face.dataset.look; face.dataset.look = look;
+      const content = tab.loading ? el('span', { className: 'spin' }) : tab.player ? icon('play') : favicon(tab.icon, hostOf(tab.url));
+      face.replaceChildren(content);
+      if (old && !tab.loading) move(content, [{ opacity: 0, transform: 'scale(.4)' }, {}], 320, SPRING);
+    }
+    sound.hidden = !tab.audible && !tab.muted;
+    if (!sound.hidden) { swap(sound, tab.muted ? 'mute' : 'sound'); sound.title = tab.muted ? 'Ton an' : 'Stummschalten'; }
+  }
+}
+// Die Fläche hinter dem aktiven Tab folgt ihm mit einer Feder, auch während Tabs auf- und zugehen.
+const spring = { x: 0, w: 0, vx: 0, vw: 0, frame: 0, until: 0, last: 0 };
+function chase() { spring.until = performance.now() + 450; if (!spring.frame) { spring.last = performance.now(); spring.frame = requestAnimationFrame(follow); } }
+function follow(now) {
+  const node = tabNodes.get(state.active);
+  if (!node) { spring.frame = 0; glider.style.width = 0; return; }
+  const x = node.offsetLeft, w = node.offsetWidth;
+  if (calm.matches || !spring.w) Object.assign(spring, { x, w, vx: 0, vw: 0 });
+  for (let left = Math.min(48, now - spring.last); left > 0; left -= 4) {
+    const dt = Math.min(4, left) / 1000;
+    spring.vx += ((x - spring.x) * 620 - spring.vx * 44) * dt; spring.x += spring.vx * dt;
+    spring.vw += ((w - spring.w) * 620 - spring.vw * 44) * dt; spring.w += spring.vw * dt;
+  }
+  spring.last = now;
+  const rest = now > spring.until && Math.abs(x - spring.x) + Math.abs(w - spring.w) < .3;
+  if (rest) Object.assign(spring, { x, w, vx: 0, vw: 0 });
+  glider.style.transform = `translateX(${spring.x}px)`; glider.style.width = Math.max(0, spring.w) + 'px';
+  spring.frame = rest ? 0 : requestAnimationFrame(follow);
+}
+addEventListener('resize', chase);
+
+// Tabs mit der Maus sortieren: Der gehaltene Tab folgt der Hand, die anderen machen Platz.
+function grab(start, id, node) {
+  send('activate', { tab: id });
+  const from = state.tabs.findIndex(tab => tab.id === id), order = state.tabs.map(tab => tabNodes.get(tab.id)), centers = order.map(n => n.offsetLeft + n.offsetWidth / 2);
+  let to = from;
+  const drag = e => {
+    const shift = e.clientX - start.clientX;
+    if (!held && Math.abs(shift) < 6) return;
+    if (!held) { held = id; node.setPointerCapture(e.pointerId); strip.classList.add('sorting'); node.classList.add('held'); }
+    const min = order[0].offsetLeft - node.offsetLeft, max = order.at(-1).offsetLeft + order.at(-1).offsetWidth - node.offsetLeft - node.offsetWidth;
+    const x = Math.max(min, Math.min(max, shift));
+    node.style.transform = `translateX(${x}px)`;
+    // Platz machen, sobald die Kante des gehaltenen Tabs die Mitte eines anderen erreicht.
+    const center = centers[from] + x, half = node.offsetWidth / 2;
+    to = from + centers.filter((c, i) => i > from && c < center + half).length - centers.filter((c, i) => i < from && c > center - half).length;
+    order.forEach((other, i) => { if (i !== from) other.style.transform = `translateX(${(i > from && i <= to ? -1 : i < from && i >= to ? 1 : 0) * node.offsetWidth}px)`; });
+  };
+  const drop = () => {
+    removeEventListener('pointermove', drag); removeEventListener('pointerup', drop); removeEventListener('pointercancel', drop);
+    if (!held) return;
+    const left = node.getBoundingClientRect().left;
+    held = null; strip.classList.remove('sorting'); node.classList.remove('held');
+    order.forEach(other => { other.style.transform = ''; });
+    if (to !== from) { const [tab] = state.tabs.splice(from, 1); state.tabs.splice(to, 0, tab); send('move', { tab: id, index: to }); }
+    renderTabs();
+    move(node, [{ transform: `translateX(${left - node.getBoundingClientRect().left}px)` }, {}], 220);
+    chase();
+  };
+  addEventListener('pointermove', drag); addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+}
+$('newtab').append(icon('plus')); $('newtab').onclick = () => send('new');
+for (const [id, name] of [['minimize', 'minimize'], ['quit', 'close']]) $(id).append(icon(name));
+$('minimize').onclick = () => send('window', { action: 'minimize' }); $('maximize').onclick = () => send('window', { action: 'maximize' }); $('quit').onclick = () => send('window', { action: 'close' });
 
 // ---------- Werkzeugleiste ----------
 const protectedNow = () => settings.adblock && state.ads && settings.engine === 'ready';
+let counted = 0, shownTab = null, progress = null;
+function renderProgress(loading) {
+  if (loading === !!progress) return;
+  const bar = $('progress');
+  if (loading) progress = calm.matches ? { cancel() {} } : bar.animate([{ transform: 'scaleX(0)', opacity: 1, easing: 'cubic-bezier(.1,.7,.3,1)' }, { transform: 'scaleX(.72)', opacity: 1, offset: .25, easing: 'ease-out' }, { transform: 'scaleX(.94)', opacity: 1 }], { duration: 9000, fill: 'forwards' });
+  else {
+    const at = getComputedStyle(bar).transform;
+    progress.cancel(); progress = null;
+    move(bar, [{ transform: at === 'none' ? 'scaleX(0)' : at, opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: .55 }, { transform: 'scaleX(1)', opacity: 0 }], 420);
+  }
+}
 function renderBar() {
   const tab = active();
-  const page = !!tab?.url;
+  const page = !!tab?.url, same = shownTab === state.active;
+  shownTab = state.active;
   $('back').disabled = !tab?.back; $('forward').disabled = !tab?.forward; $('reload').disabled = !page;
-  $('reload').replaceChildren(icon(tab?.loading ? 'stop' : 'reload')); $('reload').title = tab?.loading ? 'Laden abbrechen' : 'Neu laden (F5)';
-  $('progress').className = tab?.loading ? 'on' : '';
+  swap($('reload'), tab?.loading ? 'stop' : 'reload'); $('reload').title = tab?.loading ? 'Laden abbrechen' : 'Neu laden (F5)'; $('reload').setAttribute('aria-label', $('reload').title);
+  renderProgress(!!tab?.loading);
   if (!editing) $('input').value = tab?.player ? tab.title : tab?.url || '';
-  $('shield').replaceChildren(icon('shield'), tab?.blocked ? String(tab.blocked) : ''); $('shield').className = protectedNow() ? 'on' : '';
-  $('star').replaceChildren(icon('star')); $('star').className = state.bookmarked ? 'on' : ''; $('star').hidden = !page;
-  const count = tab ? videosOf(tab.id).length : 0;
-  $('videos').replaceChildren(icon('video'), count ? String(count) : ''); $('videos').classList.toggle('found', count > 0);
-  const running = downloads.filter(d => d.state === 'running').length;
-  $('downloads').replaceChildren(icon('download'), running ? String(running) : '');
-  for (const name of ['videos', 'bookmarks', 'history', 'downloads', 'settings']) $(name).setAttribute('aria-pressed', String(panel === name));
-  document.title = tab?.title || 'Neurave Browser';
+  const blocked = tab?.blocked ? String(tab.blocked) : '';
+  if ($('shield').dataset.count !== blocked || !$('shield').firstChild) { $('shield').dataset.count = blocked; $('shield').replaceChildren(icon('shield'), blocked); }
+  $('shield').className = protectedNow() ? 'on' : '';
+  const star = $('star'), marked = !!state.bookmarked;
+  if (!star.firstChild) star.append(icon('star'));
+  if (same && marked && !star.classList.contains('on')) move(star.firstChild, [{ transform: 'scale(.5)' }, {}], 500, SPRING);
+  star.classList.toggle('on', marked); star.hidden = !page;
+  const count = tab ? videosOf(tab.id).length : 0, videos = $('videos');
+  if (count !== counted) {
+    if (count) $('count').textContent = count === 1 ? '1 Video' : count + ' Videos';
+    if (count && counted && same) move($('count'), [{ transform: 'translateY(70%)', opacity: 0 }, {}], 240);
+    if (count && !counted && same) { videos.classList.remove('fresh'); void videos.offsetWidth; videos.classList.add('fresh'); }
+    videos.classList.toggle('found', count > 0);
+    counted = count;
+  }
+  const running = downloads.filter(d => d.state === 'running').length, button = $('downloads');
+  if (button.hidden && downloads.length) { button.hidden = false; move(button, [{ opacity: 0, transform: 'scale(.5)' }, {}], 400, SPRING); }
+  button.style.color = running ? 'var(--accent)' : '';
+  for (const [id, names] of [['videos', ['videos']], ['downloads', ['downloads']], ['menu', ['bookmarks', 'history', 'settings']]]) $(id).setAttribute('aria-pressed', String(names.includes(panel)));
+  swap($('maximize'), state.maximized ? 'restore' : 'maximize'); $('maximize').title = state.maximized ? 'Verkleinern' : 'Maximieren';
 }
-for (const [id, name] of [['back', 'back'], ['forward', 'forward'], ['bookmarks', 'bookmark'], ['history', 'history'], ['settings', 'settings']]) $(id).replaceChildren(icon(name));
+for (const [id, name] of [['back', 'back'], ['forward', 'forward'], ['downloads', 'download'], ['menu', 'menu']]) $(id).append(icon(name));
+$('videos').querySelector('.glyph').append(icon('video'));
 $('back').onclick = () => send('back'); $('forward').onclick = () => send('forward');
 $('reload').onclick = () => send(active()?.loading ? 'stop' : 'reload');
 $('star').onclick = () => send('bookmark');
 $('shield').onclick = () => togglePanel('shield');
-for (const name of ['videos', 'bookmarks', 'history', 'downloads', 'settings']) $(name).onclick = () => togglePanel(name);
+$('videos').onclick = () => togglePanel('videos'); $('downloads').onclick = () => togglePanel('downloads');
+let lastMenu = 'bookmarks';
+$('menu').onclick = () => togglePanel(MENU[panel] ? panel : lastMenu);
 
 // ---------- Adressleiste und Vorschläge ----------
 const input = $('input');
@@ -122,7 +245,12 @@ function showSuggestions() {
 
 // ---------- Streifen über der Seite (Vorschläge, Hinweise) ----------
 let overlayTimer;
-function openOverlay(kind, content) { clearTimeout(overlayTimer); overlay = kind; $('over').replaceChildren(...content); $('over').hidden = false; place(); }
+function openOverlay(kind, content) {
+  clearTimeout(overlayTimer);
+  const fresh = overlay !== kind;
+  overlay = kind; $('over').replaceChildren(...content); $('over').hidden = false; place();
+  if (fresh) for (const [i, node] of content.entries()) move(node, [{ opacity: 0, transform: 'translateY(-6px)' }, {}], 200, OUT, i * 18);
+}
 function closeOverlay() { clearTimeout(overlayTimer); overlay = null; $('over').hidden = true; place(); }
 function notice(text, actions = [], time = 4000) {
   if (overlay === 'suggestions') return;
@@ -146,18 +274,35 @@ function renderHome() {
   const key = JSON.stringify(home);
   if (key === homeKey) return;
   homeKey = key;
-  const tile = item => el('button', { className: 'tile', title: item.url, onclick: () => send('navigate', { input: item.url }), onauxclick: e => { if (e.button === 1) send('open', { url: item.url, background: true }); } }, favicon(item.icon, item.title || hostOf(item.url)), el('span', { className: 'ellipsis' }, item.title || hostOf(item.url)));
-  $('home').replaceChildren(
-    el('h1', {}, 'Wohin möchtest du?'),
-    el('button', { id: 'search', onclick: () => input.focus() }, icon('search'), 'Suchen oder Adresse eingeben'),
-    ...(home.bookmarks.length ? [el('h2', {}, 'Lesezeichen'), el('div', { className: 'tiles' }, home.bookmarks.map(tile))] : []),
-    ...(home.frequent.length ? [el('h2', {}, 'Oft besucht'), el('div', { className: 'tiles' }, home.frequent.map(tile))] : []),
-    !home.bookmarks.length && !home.frequent.length ? el('p', { className: 'muted' }, 'Hier erscheinen deine Lesezeichen und oft besuchte Seiten.') : '');
+  const seen = new Set(), items = [...home.bookmarks, ...home.frequent].filter(item => !seen.has(item.url) && seen.add(item.url)).slice(0, 18);
+  const tiles = items.map(item => el('button', { className: 'tile', title: item.url, onclick: () => send('navigate', { input: item.url }), onauxclick: e => { if (e.button === 1) send('open', { url: item.url, background: true }); } },
+    el('span', { className: 'face' }, favicon(item.icon, item.title || hostOf(item.url))), el('span', { className: 'ellipsis' }, item.title || hostOf(item.url))));
+  $('home').replaceChildren(tiles.length ? el('div', { className: 'tiles' }, tiles) : el('p', { className: 'muted' }, 'Hier erscheinen deine Lesezeichen und oft besuchte Seiten.'));
+  enter(tiles, 14);
 }
 
 // ---------- Seitenleiste ----------
-function togglePanel(name) { panel = panel === name ? null : name; if (panel === 'history') send('history', { query: '' }); if (panel === 'bookmarks') send('home'); panelKey = ''; renderPanel(); renderBar(); place(); }
-const TITLES = { videos: 'Videos', bookmarks: 'Lesezeichen', history: 'Verlauf', downloads: 'Downloads', settings: 'Einstellungen', shield: 'Schutz' };
+const MENU = { bookmarks: 'Lesezeichen', history: 'Verlauf', settings: 'Einstellungen' };
+let leaving = null;
+/** Die Seite wird nur einmal verkleinert, dann gleitet der Inhalt herein. So ruckelt keine Webseite mit. */
+function togglePanel(name) {
+  const before = panel, box = $('panel');
+  panel = panel === name ? null : name;
+  if (MENU[panel]) lastMenu = panel;
+  if (panel === 'history') send('history', { query: '' });
+  if (panel === 'bookmarks') send('home');
+  leaving?.cancel(); leaving = null;
+  if (!panel) {
+    const exit = leaving = move(box, [{}, { transform: 'translateX(28px)', opacity: 0 }], 150, 'ease-in');
+    exit.finished.then(() => { if (leaving === exit) { leaving = null; box.hidden = true; box.dataset.name = ''; place(); } }, () => {});
+  } else {
+    panelKey = ''; renderPanel(); place();
+    if (!before) move(box, [{ transform: 'translateX(36px)', opacity: 0 }, {}], 320);
+    enter(box.querySelector('.body').children, 6);
+  }
+  renderBar();
+}
+const TITLES = { videos: 'Videos', downloads: 'Downloads', shield: 'Schutz' };
 const empty = (...lines) => el('div', { className: 'empty' }, lines.map(line => el('p', {}, line)));
 const link = (item, action) => el('div', { className: 'row' }, favicon(item.icon, hostOf(item.url)),
   el('button', { className: 'text', title: item.url, onclick: () => send('navigate', { input: item.url }), onauxclick: e => { if (e.button === 1) send('open', { url: item.url, background: true }); } }, el('span', { className: 'ellipsis' }, item.title || item.url), el('span', { className: 'ellipsis muted' }, hostOf(item.url))), action);
@@ -202,7 +347,7 @@ const PANELS = {
     if (!downloads.length) return [empty('Noch keine Downloads in dieser Sitzung.')];
     return downloads.map(d => el('div', { className: 'row' }, el('span', { className: 'text' }, el('span', { className: 'ellipsis', title: d.name }, d.name),
       el('span', { className: 'muted ellipsis' }, d.state === 'done' ? `${bytes(d.received)} von ${d.host}` : d.state === 'failed' ? 'Abgebrochen' : `${bytes(d.received)}${d.total ? ' von ' + bytes(d.total) : ''}${d.state === 'paused' ? ', angehalten' : ''}`),
-      d.state === 'running' && d.total > 0 && el('span', { className: 'meter' }, el('i', { style: `width:${Math.min(100, d.received / d.total * 100)}%` }))),
+      d.state === 'running' && d.total > 0 && el('span', { className: 'meter' }, el('i', { style: `transform:scaleX(${Math.min(1, d.received / d.total)})` }))),
       d.state === 'done' && iconButton('open', 'Im Ordner zeigen', () => send('download', { id: d.id, action: 'show' })),
       d.state === 'paused' && iconButton('play', 'Fortsetzen', () => send('download', { id: d.id, action: 'resume' })),
       iconButton('close', d.state === 'running' ? 'Abbrechen' : 'Aus der Liste entfernen', () => send('download', { id: d.id, action: d.state === 'running' ? 'cancel' : 'remove' }))));
@@ -221,7 +366,8 @@ const PANELS = {
     const flag = (name, label, hint) => toggle(label, hint, settings[name], e => send('setting', { name, value: e.target.checked }));
     const choice = (name, label, options) => el('label', { className: 'setting' }, label, el('select', { onchange: e => send('setting', { name, value: e.target.value }) }, Object.entries(options).map(([value, text]) => el('option', { value, selected: settings[name] === value }, text))));
     const updated = settings.engineUpdated ? 'Filter vom ' + new Date(settings.engineUpdated).toLocaleDateString('de-DE') : 'Mitgelieferte Filter';
-    return [choice('search', 'Suchmaschine', { duckduckgo: 'DuckDuckGo', google: 'Google', startpage: 'Startpage', ecosia: 'Ecosia', bing: 'Bing' }),
+    return [choice('search', 'Suchmaschine', { google: 'Google', duckduckgo: 'DuckDuckGo', startpage: 'Startpage', ecosia: 'Ecosia', bing: 'Bing' }),
+      choice('startPage', 'Startseite', { google: 'Google', own: 'Meine Lesezeichen' }),
       choice('theme', 'Aussehen', { system: 'Wie Windows', light: 'Hell', dark: 'Dunkel' }),
       flag('restoreSession', 'Tabs beim Start wiederherstellen'),
       flag('adblock', 'Werbung und Tracker blockieren', settings.engine === 'failed' ? 'Filter nicht verfügbar' : settings.engine === 'loading' ? 'Filter werden geladen' : updated),
@@ -236,8 +382,8 @@ const PANELS = {
 };
 let panelKey = '';
 function renderPanel() {
-  $('panel').hidden = !panel;
   if (!panel) return;
+  $('panel').hidden = false;
   const tab = active();
   // Nur neu aufbauen, wenn sich etwas geändert hat. Sonst springen Fokus und Scrollposition.
   const key = JSON.stringify({ videos: [tab?.id, tab?.title, tab && videosOf(tab.id), media.get(tab?.id)?.drm], bookmarks: home, history: historyItems, downloads, settings, shield: [tab?.url, tab?.blocked, tab?.popup, state.ads, state.popups, state.dns, settings.engine] }[panel]) + panel;
@@ -247,7 +393,13 @@ function renderPanel() {
   if (!same) {
     $('panel').dataset.name = panel;
     let timer;
-    $('panel').replaceChildren(el('header', {}, el('h2', {}, TITLES[panel]), iconButton('close', 'Schließen', () => togglePanel(panel))),
+    const nav = $('panel').querySelector('nav');
+    const head = !MENU[panel] ? el('header', {}, el('h2', {}, TITLES[panel]), iconButton('close', 'Schließen', () => togglePanel(panel)))
+      : nav || el('nav', {}, el('i'), Object.entries(MENU).map(([name, label]) => el('button', { name, onclick: () => { if (panel !== name) togglePanel(name); } }, label)));
+    if (MENU[panel]) for (const button of head.querySelectorAll('button')) button.setAttribute('aria-current', String(button.name === panel));
+    if (!nav || !MENU[panel]) $('panel').replaceChildren(head); else while (nav.nextSibling) nav.nextSibling.remove();
+    if (MENU[panel]) { const button = head.querySelector('[aria-current=true]'), mark = head.querySelector('i'); mark.style.left = button.offsetLeft + 'px'; mark.style.width = button.offsetWidth + 'px'; }
+    $('panel').append(
       panel === 'history' ? el('input', { className: 'field', type: 'search', placeholder: 'Verlauf durchsuchen', 'aria-label': 'Verlauf durchsuchen', oninput: e => { clearTimeout(timer); timer = setTimeout(() => send('history', { query: e.target.value }), 120); } }) : '', el('div', { className: 'body' }));
   }
   const body = $('panel').querySelector('.body'), top = same ? body.scrollTop : 0;

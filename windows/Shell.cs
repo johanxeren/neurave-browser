@@ -13,7 +13,7 @@ internal sealed class Shell(string icons)
     const string Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; worker-src blob:; connect-src 'self' https://raw.githubusercontent.com";
     static readonly string Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "ui")) + Path.DirectorySeparatorChar;
 
-    public WebView2 View { get; } = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(22, 24, 29) };
+    public WebView2 View { get; } = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(15, 16, 19) };
     public event Action<JsonObject>? Message;
     /// <summary>Für den Selbsttest: alles, was an die Oberfläche geht.</summary>
     public event Action<JsonObject>? Sent;
@@ -32,6 +32,7 @@ internal sealed class Shell(string icons)
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.AreBrowserAcceleratorKeysEnabled = false;
         core.Settings.IsZoomControlEnabled = false;
+        core.Settings.IsNonClientRegionSupportEnabled = true; // Fenster an der Tableiste ziehen
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.AreHostObjectsAllowed = false;
         core.Settings.IsPasswordAutosaveEnabled = false;

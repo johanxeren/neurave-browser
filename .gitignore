@@ -3,3 +3,6 @@ bin/
 obj/
 dist/
 windows/ui/vendor/
+ios/Resources/blocklist/
+ios/*.xcodeproj/
+ios/Info.plist
