@@ -33,6 +33,8 @@ internal sealed class DnsProxy(Settings settings) : IDisposable
         });
     }
 
+    /// <summary>Für den Selbsttest: Testdomain ohne Internet auf diesen PC legen.</summary>
+    public void Map(string host) => cache[host] = ([IPAddress.Loopback], long.MaxValue);
     public void ClearCache() { cache.Clear(); Interlocked.Exchange(ref secureFailedUntil, 0); }
 
     async Task<IPAddress[]> Resolve(string host)

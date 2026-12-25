@@ -44,13 +44,18 @@ internal static class SelfTest
         }
         results["Fehler"] = failed;
         File.WriteAllText(report, results.ToJsonString(new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
-        try { Directory.Delete(folder, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        // WebView2 gibt sein Profil erst kurz nach dem Schließen frei.
+        for (var i = 0; i < 20 && Directory.Exists(folder); i++)
+            try { Directory.Delete(folder, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(500); }
         return failed;
     }
 
     static async Task Steps(MainForm form, int port, List<JsonObject> sent, Func<string, Func<Task<bool>>, Task> check)
     {
-        string site = $"http://127.0.0.1:{port}/", other = $"http://localhost:{port}/";
+        // Echte Domainnamen, weil allgemeine Ausblendregeln für reine IP-Adressen nicht gelten.
+        string site = $"http://selbsttest.example:{port}/", other = $"http://rahmen.test:{port}/";
+        form.Proxy.Map("selbsttest.example");
+        form.Proxy.Map("rahmen.test");
         Task<bool> Is(bool value) => Task.FromResult(value);
         bool Media(string part, bool body = false) => sent.Any(m => m["type"]?.GetValue<string>() == "media" && m["report"]!["url"]!.GetValue<string>().Contains(part) && (!body || m["report"]!["body"]!.GetValue<string>().StartsWith("#EXTM3U")));
 
@@ -71,13 +76,29 @@ internal static class SelfTest
         var count = tabs.All.Count;
         await Js($"window.open('{other}leer')");
         await check("Popup ohne Klick blockiert", () => Is(sent.Any(m => m["type"]?.GetValue<string>() == "popup") && tabs.All.Count == count));
+        // Einmal wie nach einem Klick, einmal von der Seite selbst über einen Zeitgeber.
+        int Redirects() => sent.Count(m => m["redirect"]?.GetValue<bool>() == true);
         await Js("location.href='http://ad.doubleclick.net/klick'");
-        await check("Werbe-Weiterleitung blockiert", () => Is(sent.Any(m => m["redirect"]?.GetValue<bool>() == true)));
+        await check("Werbe-Weiterleitung nach Klick blockiert", () => Is(Redirects() == 1));
+        await Js("setTimeout(()=>location.href='http://ad.doubleclick.net/zeit',300)");
+        await check("Werbe-Weiterleitung per Skript blockiert", () => Is(Redirects() == 2));
         await Task.Delay(500);
         await check("Seite bleibt nach blockierter Weiterleitung stehen", async () => await Js("document.title") == "\"Selbsttest\"" && tabs.Active!.Url == site);
         await Js($"location.href='{other}leer'");
         await check("Normale Weiterleitung funktioniert", async () => await Js("document.title") == "\"Leer\"");
-        await check("Zurück ist möglich", () => Is(tabs.Active!.Core!.CanGoBack));
+        tabs.Active!.Core!.GoBack();
+        await check("Zurück funktioniert", async () => await Js("document.title") == "\"Selbsttest\"");
+
+        // Bewusst angeklickter Link: darf auch dann öffnen, wenn ein Filter passt. Hier ein echter, vertrauenswürdiger Mausklick.
+        await Js("(()=>{const a=document.createElement('a');a.href='/leer';a.textContent='x';a.style='position:fixed;inset:0;z-index:9;background:#fff';document.body.append(a)})()");
+        foreach (var type in new[] { "mousePressed", "mouseReleased" })
+            await tabs.Active!.Core!.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", $$"""{"type":"{{type}}","x":60,"y":60,"button":"left","clickCount":1}""");
+        await check("Linkklick öffnet die Seite", async () => await Js("document.title") == "\"Leer\"" && tabs.Active!.Intent == site + "leer");
+
+        var download = Path.Combine(form.DataFolder, "test.mp4");
+        form.DownloadTarget = download;
+        await Js($"(()=>{{const a=document.createElement('a');a.href='{site}film.mp4';a.download='test.mp4';a.click()}})()");
+        await check("Download gespeichert", () => Is(sent.Any(m => m["type"]?.GetValue<string>() == "downloads" && m["items"]!.AsArray().Any(d => d!["state"]!.GetValue<string>() == "done")) && File.Exists(download)));
 
         var from = tabs.Active!;
         await tabs.Play(from, new() { ["url"] = site + "film.mp4", ["type"] = "file", ["title"] = "Test" });
@@ -135,7 +156,7 @@ internal static class SelfTest
                         <!doctype html><meta charset="utf-8"><title>Selbsttest</title>
                         <div class="ad-slot">Werbung</div>
                         <script src="http://ad.doubleclick.net/tag.js" onload="window.werbung='geladen'" onerror="window.werbung='blockiert'"></script>
-                        <video src="/film.mp4" muted preload="auto"></video><iframe src="http://localhost:{Port}/rahmen"></iframe>
+                        <video src="/film.mp4" muted preload="auto"></video><iframe src="http://rahmen.test:{Port}/rahmen"></iframe>
                         """)),
                     "/rahmen" => ("text/html", "<!doctype html><script>fetch('/getarnt').then(r=>r.text());fetch('/film.m3u8')</script>"u8.ToArray()),
                     "/leer" => ("text/html", "<!doctype html><title>Leer</title>"u8.ToArray()),

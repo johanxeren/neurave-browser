@@ -23,6 +23,10 @@ internal sealed partial class MainForm : Form
     internal Tabs? TabHost => tabs;
     internal Shell Ui => shell;
     internal Store Data => store;
+    internal DnsProxy Proxy => proxy;
+    internal string DataFolder => data;
+    /// <summary>Für den Selbsttest: Download nicht im echten Download-Ordner ablegen.</summary>
+    internal string? DownloadTarget;
 
     public MainForm(string? url, string? folder = null)
     {
@@ -309,6 +313,7 @@ internal sealed partial class MainForm : Form
     void OnDownload(CoreWebView2DownloadStartingEventArgs e)
     {
         e.Handled = true;
+        if (DownloadTarget != null) e.ResultFilePath = DownloadTarget;
         var path = e.ResultFilePath;
         for (var n = 1; File.Exists(path) || downloads.Any(d => d.op.State == CoreWebView2DownloadState.InProgress && d.op.ResultFilePath == path); n++)
             path = Path.Combine(Path.GetDirectoryName(e.ResultFilePath)!, $"{Path.GetFileNameWithoutExtension(e.ResultFilePath)} ({n}){Path.GetExtension(e.ResultFilePath)}");

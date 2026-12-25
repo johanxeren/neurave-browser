@@ -297,6 +297,7 @@ internal sealed class Tabs : IDisposable
         try
         {
             var (block, contentType, body) = await shell.Match(url, tab.Url.Length > 0 ? tab.Url : tab.Pending, main ? "main_frame" : kind);
+            if (block && main && Wanted(tab, url)) return;
             if (block)
             {
                 // 204 bricht eine Weiterleitung ab und lässt die aktuelle Seite stehen. Anmeldungen per Formular bleiben unberührt.
@@ -347,12 +348,15 @@ internal sealed class Tabs : IDisposable
         var url = e.Uri;
         if (url.StartsWith(Shell.Origin, StringComparison.OrdinalIgnoreCase)) { e.Cancel = true; return; }
         tab.Pending = url;
-        // Nur fremde Ziele prüfen, die ein Skript ohne Klick ansteuert.
-        tab.CheckRedirect = !e.IsUserInitiated && !e.IsRedirected && tab.Url.Length > 0 && Sites.IsWeb(url) && url != tab.Url && Sites.Site(url) != Sites.Site(tab.Url);
+        // Fremde Ziele prüfen. Ein Klick allein genügt nicht als Freigabe, denn Werbung hängt sich oft an Klicks auf die Seite.
+        // Eigene Eingaben stehen schon in tab.Url, angeklickte Links in tab.Intent (siehe OnRequest).
+        tab.CheckRedirect = !e.IsRedirected && e.NavigationKind == CoreWebView2NavigationKind.NewDocument && tab.Url.Length > 0 && Sites.IsWeb(url) && Sites.Site(url) != Sites.Site(tab.Url);
         tab.Loading = true;
         if (Sites.IsWeb(url) && store.Settings.Adblock && !store.Settings.AdsAllowed.Contains(Sites.Host(url))) tab.Cosmetics = shell.Cosmetics(url, null);
         Changed();
     }
+
+    static bool Wanted(Tab tab, string url) => url == tab.Intent && Environment.TickCount64 < tab.IntentUntil;
 
     async void OnNewWindow(Tab tab, CoreWebView2NewWindowRequestedEventArgs e)
     {
@@ -363,7 +367,7 @@ internal sealed class Tabs : IDisposable
             var url = e.Uri;
             var web = Sites.IsWeb(url);
             var allowed = store.Settings.PopupsAllowed.Contains(Sites.Host(tab.Url));
-            var intended = url == tab.Intent && Environment.TickCount64 < tab.IntentUntil;
+            var intended = Wanted(tab, url);
             var open = allowed || e.IsUserInitiated && web && (intended || Sites.IsLogin(url) || Sites.Site(url) == Sites.Site(tab.Url));
             if (open && web && !allowed && Protected(tab)) open = !(await shell.Match(url, tab.Url, "main_frame")).block;
             if (!open)
