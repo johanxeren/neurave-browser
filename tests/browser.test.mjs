@@ -104,6 +104,30 @@ test('Erkennung: Rahmen, getarnte Manifeste, Blob, MP4, dynamische Elemente', as
   await page.close();
 });
 
+test('Werbeschutz: nachgeladene Elemente melden, unsichtbare Links nicht als gewollten Klick werten', async () => {
+  const { page, sent } = await bridged();
+  await page.addInitScript({ path: 'shared/detect.js' });
+  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<title>x</title><p>Text</p>' }));
+  await page.goto('https://site.example/');
+  // Nach den festen Zeitpunkten (bis 8 s) kam früher nichts mehr an, etwa beim endlosen Scrollen.
+  await page.waitForTimeout(8500);
+  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div class="spaete-werbung"></div>'));
+  await wait(() => sent.some(m => m.neurave === 'dom' && m.d.classes.includes('spaete-werbung')), 'nachgeladene Klasse');
+  const click = async html => {
+    await page.evaluate(h => { document.body.innerHTML = h; document.querySelector('a').addEventListener('click', e => e.preventDefault()); }, html);
+    const before = sent.length;
+    await page.mouse.click(300, 300);
+    await page.waitForTimeout(200);
+    return sent.slice(before).some(m => m.neurave === 'intent');
+  };
+  const cover = 'position:fixed;inset:0;';
+  assert.equal(await click(`<a href="https://werbung.example/" style="${cover}"></a>`), false);
+  assert.equal(await click(`<a href="https://werbung.example/" style="${cover}opacity:0">Text</a>`), false);
+  assert.equal(await click(`<a href="https://ziel.example/" style="${cover}">Zum Film</a>`), true);
+  assert.equal(await click(`<a href="https://ziel.example/" style="${cover}"><img alt="" src="data:," width="900" height="700"></a>`), true);
+  await page.close();
+});
+
 test('Oberfläche: Video speichern mit Qualitätswahl, Fortschritt und Hinweis', async () => {
   const { page, sent, push } = await bridged({ colorScheme: 'dark' }), problems = errors(page), files = new Map();
   await serveUi(page, files);

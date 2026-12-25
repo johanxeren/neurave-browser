@@ -12,7 +12,7 @@ internal sealed class Tab
     /// <summary>Fehlt bei wiederhergestellten Tabs, bis sie zum ersten Mal geöffnet werden.</summary>
     public WebView2? View;
     public CoreWebView2? Core => View?.CoreWebView2;
-    public string Url = "", Title = "", Icon = "", Pending = "", BlockedPopup = "", Intent = "";
+    public string Url = "", Title = "", Icon = "", Pending = "", BlockedPopup = "", Intent = "", Target = "";
     public long IntentUntil, LastActive = Environment.TickCount64;
     /// <summary>Neuer Tab: Bis dahin gehört der Fokus der Adressleiste, auch wenn die Startseite ihn haben will.</summary>
     public long TypingUntil;
@@ -28,8 +28,12 @@ internal sealed class Tab
     public MediaHeaders Headers = new("", "", "");
     public readonly Dictionary<string, MediaHeaders> Media = new();
     public readonly HashSet<string> Manifests = [];
-    public Task<(string styles, string[] scripts)>? Cosmetics;
+    /// <summary>Werberegeln je Domain, angemeldet für den Start der Seite.</summary>
+    public readonly Dictionary<string, Rules> Rules = new(StringComparer.OrdinalIgnoreCase);
 }
+
+/// <summary>Skripte für eine Domain und ihre Kennungen in WebView2.</summary>
+internal sealed record Rules(Task<string[]> Code, Task<string[]> Ids);
 
 /// <summary>Alle Tabs samt Werbe-, Popup- und Weiterleitungsschutz und Videoerkennung.</summary>
 internal sealed class Tabs : IDisposable
@@ -51,7 +55,7 @@ internal sealed class Tabs : IDisposable
     readonly System.Windows.Forms.Timer push = new() { Interval = 60 }, sleep = new() { Interval = 60_000 };
     Rectangle area;
     int cover;
-    bool pageFullscreen, disposed;
+    bool pageFullscreen, disposed, holding = true;
 
     public Tab? Active { get; private set; }
     public IReadOnlyList<Tab> All => tabs;
@@ -185,8 +189,13 @@ internal sealed class Tabs : IDisposable
         Changed();
     }
 
-    void Navigate(Tab tab, string url)
+    async void Navigate(Tab tab, string url)
     {
+        tab.Target = url;
+        // Vor dem Laden anmelden, dann gelten die Regeln sicher ab dem ersten Skript.
+        if (Guarded(url) && Sites.IsWeb(url)) await Task.WhenAny(Prepare(tab, url).Ids, Task.Delay(2000));
+        if (tab.Target != url || !tabs.Contains(tab)) return; // Inzwischen eine neue Eingabe.
+        tab.Url = url;
         try { tab.Core?.Navigate(url); }
         catch (ArgumentException) { tab.Loading = false; Notice("Diese Adresse ist ungültig."); }
     }
@@ -281,7 +290,7 @@ internal sealed class Tabs : IDisposable
             tab.Media.Clear();
             tab.Manifests.Clear();
             shell.Send(new() { ["type"] = "media.clear", ["tab"] = tab.Id });
-            if (!e.IsErrorPage && Sites.IsWeb(core.Source)) { store.Visited(core.Source, ""); _ = Style(tab, core.ExecuteScriptAsync); }
+            if (!e.IsErrorPage && Sites.IsWeb(core.Source)) { store.Visited(core.Source, ""); _ = Style(tab, tab.Url, core.ExecuteScriptAsync); }
         };
         core.FaviconChanged += async (_, _) => await SaveIcon(tab, core);
         core.WebMessageReceived += (_, e) => OnScript(tab, e, core.ExecuteScriptAsync, core.Source);
@@ -297,8 +306,7 @@ internal sealed class Tabs : IDisposable
         frame.NavigationStarting += (_, e) => url = e.Uri;
         frame.ContentLoading += async (_, _) =>
         {
-            if (!Protected(tab) || !Sites.IsWeb(url)) return;
-            await Inject(await shell.Cosmetics(url, null), frame.ExecuteScriptAsync);
+            if (Sites.IsWeb(url)) await Style(tab, url, frame.ExecuteScriptAsync);
         };
         frame.FrameCreated += (_, e) => OnFrame(tab, e.Frame);
     }
@@ -332,7 +340,8 @@ internal sealed class Tabs : IDisposable
     }
 
     // ---------- Werbeschutz ----------
-    bool Protected(Tab tab) => store.Settings.Adblock && !store.Settings.AdsAllowed.Contains(Sites.Host(tab.Url));
+    bool Protected(Tab tab) => Guarded(tab.Url);
+    bool Guarded(string url) => store.Settings.Adblock && !store.Settings.AdsAllowed.Contains(Sites.Host(url));
 
     static string Kind(CoreWebView2WebResourceContext c) => c switch
     {
@@ -354,10 +363,11 @@ internal sealed class Tabs : IDisposable
         var url = e.Request.Uri;
         if (!Sites.IsWeb(url) || !Protected(tab)) return;
         var kind = Kind(e.ResourceContext);
-        if (kind == "sub_frame" && url == tab.Pending) return; // Die Seite selbst prüft OnNavigation.
         using var deferral = e.GetDeferral();
         try
         {
+            // Die Seite selbst prüft OnNavigation. Sie wartet hier nur, bis ihre Regeln angemeldet sind.
+            if (kind == "sub_frame" && url == tab.Pending.Split('#')[0]) { await Hold(tab, url); return; }
             var (block, contentType, body) = await shell.Match(url, tab.Url.Length > 0 ? tab.Url : tab.Pending, kind);
             if (block)
             {
@@ -372,28 +382,77 @@ internal sealed class Tabs : IDisposable
                 e.Response = environment.CreateWebResourceResponse(new MemoryStream(coded ? Convert.FromBase64String(body) : Encoding.UTF8.GetBytes(body)), 200, "OK",
                     $"Content-Type: {(coded ? contentType[..^7] : contentType)}\r\nAccess-Control-Allow-Origin: *");
             }
+            else if (kind == "sub_frame") await Hold(tab, url);
         }
         catch (Exception x) when (x is ObjectDisposedException or InvalidOperationException or FormatException or System.Runtime.InteropServices.COMException) { }
     }
 
-    async Task Style(Tab tab, Func<string, Task<string>> execute)
+    /// <summary>Meldet die Regeln einer Domain an, damit sie vor dem ersten Skript der Seite laufen. Danach käme Videowerbung durch.</summary>
+    Rules Prepare(Tab tab, string url)
     {
-        if (!Protected(tab)) return;
-        await Inject(await (tab.Cosmetics ?? shell.Cosmetics(tab.Url, null)), execute);
-        tab.Cosmetics = null;
+        var host = Sites.Host(url);
+        if (tab.Rules.TryGetValue(host, out var rules)) return rules;
+        if (tab.Rules.Count >= 40) Forget(tab);
+        var code = Compile(tab, url, host);
+        return tab.Rules[host] = new(code, Register(tab, code));
     }
 
-    static async Task Inject((string styles, string[] scripts) rules, Func<string, Task<string>> execute)
+    async Task<string[]> Compile(Tab tab, string url, string host)
     {
-        try
+        await Task.Yield(); // Erst eintragen lassen, dann gegebenenfalls wieder austragen.
+        var (styles, scripts) = await shell.Cosmetics(url, null);
+        if (styles.Length == 0 && scripts.Length == 0) tab.Rules.Remove(host); // Keine Antwort: beim nächsten Mal neu versuchen.
+        // Einzeln, damit ein fehlerhaftes Skript die übrigen nicht mitreißt. Jedes läuft je Dokument nur einmal.
+        return [.. scripts.Append(styles.Length > 0 ? Sheet(styles) : "").Where(c => c.Length > 0)
+            .Select((c, i) => $"(()=>{{if(location.hostname!=={JsonSerializer.Serialize(host)})return;if(!window.__nbRules)Object.defineProperty(window,'__nbRules',{{value:{{}}}});if(__nbRules[{i}])return;__nbRules[{i}]=1;\n{c}\n}})()")];
+    }
+
+    static async Task<string[]> Register(Tab tab, Task<string[]> code)
+    {
+        try { return tab.Core is { } core ? await Task.WhenAll((await code).Select(core.AddScriptToExecuteOnDocumentCreatedAsync)) : []; }
+        catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or System.Runtime.InteropServices.COMException) { return []; }
+    }
+
+    /// <summary>Lässt eine Seite kurz warten, bis ihre Regeln angemeldet sind.</summary>
+    async Task Hold(Tab tab, string url)
+    {
+        if (!holding) return;
+        var fair = shell.EngineReady;
+        var ids = Prepare(tab, url).Ids;
+        if (await Task.WhenAny(ids, Task.Delay(2000)) == ids || !fair) return;
+        // Nimmt WebView2 während des Ladens keine Skripte an, bringt das Warten nichts. Dann bleiben die Wege über Navigate und Style.
+        holding = false;
+        Trace?.Invoke("Anhalten abgeschaltet: " + url);
+    }
+
+    static void Forget(Tab tab)
+    {
+        var old = tab.Rules.Values.ToArray();
+        tab.Rules.Clear();
+        foreach (var rules in old) _ = Remove(rules.Ids);
+        async Task Remove(Task<string[]> ids)
         {
-            foreach (var code in rules.scripts) await execute(code);
-            if (rules.styles.Length is 0 or > 2_000_000) return;
-            await execute("(()=>{const s=document.createElement('style');s.textContent=" + JsonSerializer.Serialize(rules.styles) +
-                ";const add=()=>{const p=document.head||document.documentElement;if(p)p.appendChild(s);return !!p};if(!add())new MutationObserver((_,o)=>{if(add())o.disconnect()}).observe(document,{childList:true})})()");
+            try { foreach (var id in await ids) tab.Core?.RemoveScriptToExecuteOnDocumentCreated(id); }
+            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or System.Runtime.InteropServices.COMException) { }
         }
+    }
+
+    /// <summary>Zweiter Weg für Seiten, vor deren Start die Regeln nicht angemeldet waren, etwa nach Weiterleitungen.</summary>
+    async Task Style(Tab tab, string url, Func<string, Task<string>> execute)
+    {
+        if (Protected(tab)) await Run(await Prepare(tab, url).Code, execute);
+    }
+
+    static async Task Run(string[] code, Func<string, Task<string>> execute)
+    {
+        try { foreach (var c in code) await execute(c); }
         catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or System.Runtime.InteropServices.COMException) { }
     }
+
+    /// <summary>Als adoptedStyleSheet, denn ein style-Element verbieten viele Seiten über ihre Content-Security-Policy.</summary>
+    static string Sheet(string styles) =>
+        "(()=>{const s=new CSSStyleSheet();s.replaceSync(" + JsonSerializer.Serialize(styles) +
+        ");const add=()=>{if(!document.adoptedStyleSheets.includes(s))document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]};add();addEventListener('load',add)})()";
 
     // ---------- Popups und Weiterleitungen ----------
     void OnNavigation(Tab tab, CoreWebView2NavigationStartingEventArgs e)
@@ -415,7 +474,7 @@ internal sealed class Tabs : IDisposable
         }
         tab.Pending = url;
         tab.Loading = true;
-        if (Sites.IsWeb(url) && store.Settings.Adblock && !store.Settings.AdsAllowed.Contains(Sites.Host(url))) tab.Cosmetics = shell.Cosmetics(url, null);
+        if (!Guarded(url)) Forget(tab); else if (Sites.IsWeb(url)) Prepare(tab, url);
         Changed();
     }
 
@@ -534,7 +593,7 @@ internal sealed class Tabs : IDisposable
                 case "intent": (tab.Intent, tab.IntentUntil, tab.IntentBackground) = (Text("url", 8192), Environment.TickCount64 + 2000, d["background"]?.GetValue<bool>() == true); break;
                 case "dom":
                     if (Protected(tab)) _ = Late();
-                    async Task Late() => await Inject(await shell.Cosmetics(document, d), execute);
+                    async Task Late() { if ((await shell.Cosmetics(document, d)).styles is { Length: > 0 } styles) await Run([Sheet(styles)], execute); }
                     break;
             }
         }

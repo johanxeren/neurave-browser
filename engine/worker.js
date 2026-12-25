@@ -1,11 +1,15 @@
 // Werbe- und Trackingschutz (Ghostery-Engine, MPL-2.0) als Web Worker in der Browser-Oberfläche. Kein Node.js nötig.
 import { FiltersEngine, Request, parseFilters } from '@ghostery/adblocker';
 import { parse } from 'tldts-experimental';
+import { buildEngine, ENVIRONMENT } from './filters.mjs';
 
-const WEEK = 7 * 86400000;
+// Filter gegen Videowerbung ändern sich oft täglich.
+const DAY = 86400000, HOUR = 3600000;
+// Neue Nummer, sobald sich die Quellen ändern. Sonst verdeckt ein gespeicherter alter Stand die mitgelieferten Filter.
+const KEY = 'engine-2';
 // Werbe-SDK ersetzen statt blockieren, damit Player nicht hängen bleiben.
 const EXTRA = '||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima.js\n';
-let engine = null;
+let engine = null, updated = 0;
 
 const database = () => new Promise((resolve, reject) => {
   const request = indexedDB.open('adblock', 1);
@@ -20,6 +24,7 @@ async function stored(mode, run) {
 }
 function activate(next) {
   next.update({ newNetworkFilters: parseFilters(EXTRA).networkFilters });
+  next.updateEnv(ENVIRONMENT);
   engine = next;
 }
 export function isChallenge(value) {
@@ -42,19 +47,22 @@ const status = (state, updated = 0) => postMessage({ status: state, updated });
 
 async function start(bundled) {
   let saved = null;
-  try { saved = await stored('readonly', s => s.get('engine')); if (saved) activate(FiltersEngine.deserialize(saved.bytes)); } catch { saved = null; }
+  try { saved = await stored('readonly', s => s.get(KEY)); if (saved) activate(FiltersEngine.deserialize(saved.bytes)); } catch { saved = null; }
   if (!engine && bundled) try { activate(FiltersEngine.deserialize(new Uint8Array(bundled))); } catch {}
   if (engine) status('ready', saved?.time);
-  if (!saved || Date.now() - saved.time > WEEK) await update();
+  updated = saved?.time || 0;
+  const refresh = () => Date.now() - updated > DAY && update();
+  setInterval(refresh, HOUR);
+  await refresh();
 }
 async function update() {
   try {
-    const fresh = await FiltersEngine.fromPrebuiltAdsAndTracking((url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(30000) }));
-    const time = Date.now();
+    const fresh = await buildEngine(() => ({ signal: AbortSignal.timeout(60000) }));
+    const time = updated = Date.now();
     const bytes = fresh.serialize();
     activate(fresh);
     status('ready', time);
-    await stored('readwrite', s => s.put({ bytes, time }, 'engine'));
+    await stored('readwrite', s => { s.delete('engine'); return s.put({ bytes, time }, KEY); });
   } catch { if (!engine) status('failed'); }
 }
 onmessage = ({ data }) => {

@@ -86,6 +86,7 @@ internal static class SelfTest
         await check("MP4 erkannt", () => Is(Media("/film.mp4")));
         await check("Werbeskript blockiert", async () => await Js("window.werbung") == "\"blockiert\"" && tabs.Active!.Blocked > 0);
         await check("Werbefläche ausgeblendet", async () => await Js("getComputedStyle(document.querySelector('.ad-slot')).display") == "\"none\"");
+        await check("Regeln laufen vor der Seite", async () => await Js("window.regeln") == "true");
         await check("Verlauf gespeichert", () => Is(form.Data.History("", 10).Any(v => v.Url == site && v.Title == "Selbsttest")));
 
         await Ui("document.getElementById('videos').click()");
@@ -109,6 +110,7 @@ internal static class SelfTest
         await check("Seite bleibt nach blockierter Weiterleitung stehen", async () => await Js("document.title") == "\"Selbsttest\"" && tabs.Active!.Url == site);
         await Js($"location.href='{other}leer'");
         await check("Normale Weiterleitung funktioniert", async () => await Js("document.title") == "\"Leer\"");
+        await check("Regeln laufen auch nach einer Weiterleitung vor der Seite", async () => await Js("window.regeln") == "true");
         tabs.Active!.Core!.GoBack();
         await check("Zurück funktioniert", async () => await Js("document.title") == "\"Selbsttest\"");
 
@@ -205,13 +207,13 @@ internal static class SelfTest
                 var (type, body) = path switch
                 {
                     "/" => ("text/html", Encoding.UTF8.GetBytes($"""
-                        <!doctype html><meta charset="utf-8"><title>Selbsttest</title>
+                        <!doctype html><meta charset="utf-8"><script>window.regeln=!!window.__nbRules</script><title>Selbsttest</title>
                         <div class="ad-slot">Werbung</div>
                         <script src="http://ad.doubleclick.net/tag.js" onload="window.werbung='geladen'" onerror="window.werbung='blockiert'"></script>
                         <video src="/film.mp4" muted preload="auto"></video><iframe src="http://rahmen.test:{Port}/rahmen"></iframe>
                         """)),
                     "/rahmen" => ("text/html", "<!doctype html><script>fetch('/getarnt').then(r=>r.text());fetch('/film.m3u8')</script>"u8.ToArray()),
-                    "/leer" => ("text/html", "<!doctype html><title>Leer</title>"u8.ToArray()),
+                    "/leer" => ("text/html", "<!doctype html><script>window.regeln=!!window.__nbRules</script><title>Leer</title>"u8.ToArray()),
                     "/fokus" => ("text/html", "<!doctype html><title>Fokus</title><input autofocus><script>const i=document.querySelector('input');for(const t of [0,100,300,600])setTimeout(()=>i.focus(),t)</script>"u8.ToArray()),
                     "/getarnt" => ("text/plain", Encoding.UTF8.GetBytes(Manifest)),
                     "/film.m3u8" => ("application/vnd.apple.mpegurl", Encoding.UTF8.GetBytes(Manifest)),

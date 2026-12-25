@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ios/**', 'shared/**', 'engine/blocklist.mjs', 'engine/save*.js', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'shared/**', 'engine/blocklist.mjs', 'engine/lists.mjs', 'engine/save*.js', '.github/workflows/ios.yml']
 concurrency:
   group: ios
   cancel-in-progress: true

@@ -105,7 +105,7 @@ internal sealed class Shell(string icons)
         request["id"] = id;
         var task = waiting[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Send(request);
-        await Task.WhenAny(task.Task, Task.Delay(1500));
+        await Task.WhenAny(task.Task, Task.Delay(4000));
         waiting.TryRemove(id, out _);
         return task.Task.IsCompleted ? await task.Task : null;
     }

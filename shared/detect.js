@@ -153,6 +153,7 @@
       if (pending.size > 500) break;
       if (record.type === 'attributes') pending.add(record.target); else for (const node of record.addedNodes) if (node instanceof Element) pending.add(node);
     }
+    if (records.some(record => record.addedNodes.length)) collectSoon();
     if (!scheduled && pending.size) { scheduled = true; setTimeout(() => { scheduled = false; const nodes = [...pending]; pending.clear(); nodes.forEach(inspect); inspectPlayers(); }, 120); }
   }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'href'] });
 
@@ -163,10 +164,17 @@
   // Nur das öffentliche Signal, dass ein Video geschützt ist.
   document.addEventListener('encrypted', e => { post('drm', {}); if (e.target?.currentSrc) emit(e.target.currentSrc, 'element', { element: true, drm: true }); }, true);
 
+  // Unsichtbare Links über der halben Seite fangen Klicks ab, um Werbung zu öffnen. Solche Klicks sind nicht gewollt.
+  function isTrap(link, target) {
+    if (link.checkVisibility && !link.checkVisibility({ opacityProperty: true })) return true;
+    const box = (target instanceof Element ? target : link).getBoundingClientRect();
+    if (box.width * box.height < innerWidth * innerHeight / 2) return false;
+    return !link.innerText.trim() && !link.querySelector('img,picture,video,svg,canvas');
+  }
   // Angeklickte Links merken, damit der Popupschutz gewollte von ungewollten Fenstern unterscheidet.
   for (const event of ['click', 'auxclick']) document.addEventListener(event, e => {
     const link = e.isTrusted && e.composedPath().find(node => node instanceof HTMLAnchorElement && node.href);
-    if (link) post('intent', { url: link.href, background: (e.button === 1 || e.ctrlKey) && !e.shiftKey });
+    if (link && !isTrap(link, e.target)) post('intent', { url: link.href, background: (e.button === 1 || e.ctrlKey) && !e.shiftKey });
   }, true);
 
   // Klassen und IDs für allgemeine Ausblendregeln. Nur neue Werte melden.
@@ -180,6 +188,13 @@
       if (el.tagName === 'A') add(hrefs, '@', el.href, 500);
     }
     if (classes.length || ids.length || hrefs.length) post('dom', { classes, ids, hrefs });
+  }
+  // Nachgeladene Inhalte ebenfalls melden, aber höchstens alle 400 ms.
+  let collecting = false;
+  function collectSoon() {
+    if (collecting) return;
+    collecting = true;
+    setTimeout(() => { collecting = false; collect(); }, 400);
   }
   function ready() {
     inspect(document.documentElement); inspectPlayers(); collect();

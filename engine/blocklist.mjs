@@ -2,9 +2,9 @@
 // WebKit wertet die Regeln selbst aus; die App sieht dabei keine einzelnen Anfragen.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { EASYLIST, GERMANY, EASYPRIVACY, fetchList } from './lists.mjs';
 
-const BASE = 'https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/';
-const LISTS = { werbung: ['easylist/easylist.txt', 'easylist/easylistgermany.txt'], tracking: ['easylist/easyprivacy.txt'] };
+const LISTS = { werbung: [EASYLIST, GERMANY], tracking: [EASYPRIVACY] };
 const TYPES = { script: 'script', image: 'image', stylesheet: 'style-sheet', css: 'style-sheet', font: 'font', media: 'media', xmlhttprequest: 'fetch', xhr: 'fetch', websocket: 'websocket', ping: 'ping', other: 'other', object: 'other' };
 const ALL = [...new Set(Object.values(TYPES))];
 const LIMIT = 150000;
@@ -104,7 +104,7 @@ export function convert(text) {
 }
 
 export async function load(name) {
-  const texts = await Promise.all(LISTS[name].map(async file => { const r = await fetch(BASE + file); if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`); return r.text(); }));
+  const texts = await Promise.all(LISTS[name].map(url => fetchList(url)));
   return convert(texts.join('\n'));
 }
 
