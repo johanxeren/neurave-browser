@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Neurave Browser</title>
+<link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -20,12 +21,12 @@
   <button id="forward" title="Vorwärts (Alt+Rechts)" aria-label="Vorwärts"></button>
   <button id="reload"></button>
   <form id="address" autocomplete="off">
-    <button type="button" id="shield" title="Schutz auf dieser Seite" aria-label="Schutz auf dieser Seite"></button>
-    <input id="input" spellcheck="false" aria-label="Adresse oder Suche" placeholder="Suchen oder Adresse eingeben">
+    <button type="button" id="shield" title="Schutz auf dieser Seite" aria-label="Schutz auf dieser Seite"><span id="blocked"></span></button>
+    <div id="field"><input id="input" spellcheck="false" aria-label="Adresse oder Suche" placeholder="Suchen oder Adresse eingeben"><span id="shown" aria-hidden="true"></span></div>
     <button type="button" id="star" title="Lesezeichen (Strg+D)" aria-label="Lesezeichen"></button>
     <div id="progress"></div>
   </form>
-  <button id="videos" title="Erkannte Videos (Strg+Umschalt+V)"><span class="glyph"></span><span class="grow"><span id="count"></span></span></button>
+  <button id="videos" title="Erkannte Videos (Strg+Umschalt+V)"><i class="fill"></i><span class="glyph"></span><span id="count"></span></button>
   <button id="downloads" title="Downloads (Strg+J)" aria-label="Downloads"></button>
   <button id="menu" title="Lesezeichen, Verlauf und Einstellungen" aria-label="Menü"></button>
 </div>
@@ -35,6 +36,7 @@
 </main>
 <div id="over" hidden></div>
 <script src="vendor/media.js"></script>
+<script src="base.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
