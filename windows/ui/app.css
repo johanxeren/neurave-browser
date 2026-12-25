@@ -139,7 +139,7 @@ main { flex: 1; display: flex; min-height: 0; background: var(--surface); positi
 .meter { height: 3px; border-radius: 2px; background: var(--line); margin-top: 6px; overflow: hidden; }
 .meter i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transition: transform .5s linear; }
 
-#over { position: fixed; left: 0; right: 0; top: 88px; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--line); padding: 2px 12px 10px; }
+#over { position: fixed; left: 0; top: 88px; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--line); padding: 2px 12px 10px; }
 #over .row { padding: 9px 12px; }
 #over .notice { display: flex; align-items: center; gap: 8px; padding: 2px 4px 0 8px; min-height: 38px; }
 #over .notice span { flex: 1; }

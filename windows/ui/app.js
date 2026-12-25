@@ -260,6 +260,7 @@ function notice(text, actions = [], time = 4000) {
 let placed = '';
 function place(force) {
   const r = $('page').getBoundingClientRect();
+  $('over').style.width = r.width + 'px';
   const cover = overlay ? Math.max(0, $('over').getBoundingClientRect().bottom - r.top) : 0;
   const message = { x: r.x, y: r.y, w: r.width, h: r.height, cover, dpr: devicePixelRatio };
   const key = JSON.stringify(message);
@@ -314,7 +315,7 @@ function videoFacts(video) {
   if (info?.variants[0]?.height) facts.push((info.variants.length > 1 ? 'bis ' : '') + info.variants[0].height + 'p');
   facts.push({ hls: 'HLS', dash: 'DASH', file: (video.url.split(/[?#]/)[0].match(/\.(\w{3,4})$/)?.[1] || 'Datei').toUpperCase() }[video.type]);
   if (info?.duration && !info.live) facts.push(clock(info.duration));
-  if (video.size) facts.push(bytes(video.size));
+  if (video.size && video.type === 'file') facts.push(bytes(video.size));
   if (info?.audio.length > 1) facts.push(info.audio.length + ' Tonspuren');
   if (info?.subtitles.length) facts.push('Untertitel');
   if (video.drm) facts.push('DRM-geschützt');

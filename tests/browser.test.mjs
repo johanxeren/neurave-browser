@@ -141,6 +141,7 @@ test('Oberfläche: Werbeschutz antwortet, Videoliste, Vorschläge, keine Fehler'
     await page.fill('#input', 'git');
     await push({ type: 'suggestions', query: 'git', items: [item('GitHub', 'https://github.com/'), item('Git', 'https://git-scm.com/')] });
     await wait(() => sent.filter(m => m.cmd === 'place').at(-1).cover > 50, 'Vorschläge verdecken die Seite');
+    assert.ok(await page.evaluate(() => document.getElementById('over').getBoundingClientRect().right <= document.getElementById('panel').getBoundingClientRect().left + 1), 'Streifen lässt die Seitenleiste frei');
     await page.waitForTimeout(300);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/suche-${colorScheme}.png` });
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
