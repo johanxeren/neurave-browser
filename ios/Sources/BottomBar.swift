@@ -1,0 +1,225 @@
+import SwiftUI
+
+struct BottomBar: View {
+    @Environment(Browser.self) private var browser
+    @Environment(Interface.self) private var ui
+    @GestureState(resetTransaction: Transaction(animation: .pop)) private var drag: CGFloat = 0
+    @State private var switches = 0
+
+    var body: some View {
+        let tab = browser.active
+        HStack(spacing: 2) {
+            if tab?.canGoBack == true {
+                BarButton(symbol: "chevron.backward", label: "Zurück") { tab?.webView?.goBack() }
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+            address(tab)
+            VideosButton()
+            Button { openTabs() } label: {
+                Text("\(browser.tabs.count)")
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .contentTransition(.numericText())
+                    .frame(minWidth: 21, minHeight: 21)
+                    .overlay(RoundedRectangle(cornerRadius: 6.5, style: .continuous).strokeBorder(lineWidth: 1.6))
+                    .foregroundStyle(Color.muted)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(Press())
+            .accessibilityLabel("Tabs, \(browser.tabs.count) offen")
+            .contextMenu {
+                Button("Neuer Tab", systemImage: "plus") { browser.newTab() }
+                if let tab { Button("Tab schließen", systemImage: "xmark", role: .destructive) { browser.close(tab) } }
+            }
+            BarButton(symbol: "line.2.horizontal", label: "Menü") { ui.sheet = .menu }
+        }
+        .padding(.horizontal, 6)
+        .frame(height: 58)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
+        .background(Color.surface)
+        .overlay(alignment: .top) { ProgressLine() }
+        .animation(.smoothMove, value: tab?.canGoBack)
+        .animation(.smoothMove, value: tab?.videos.isEmpty)
+        .animation(.pop, value: browser.tabs.count)
+        .sensoryFeedback(.selection, trigger: switches)
+    }
+
+    /// Tippen öffnet die Eingabe, seitliches Wischen wechselt den Tab, nach oben Wischen zeigt alle Tabs.
+    private func address(_ tab: BrowserTab?) -> some View {
+        HStack(spacing: 0) {
+            Button { ui.isEditing = true } label: {
+                HStack(spacing: 6) {
+                    if tab?.url?.scheme == "http" { Image(systemName: "lock.open").font(.caption).foregroundStyle(Color.muted).accessibilityLabel("Nicht verschlüsselt") }
+                    Text(tab?.url == nil ? "Suchen oder Adresse" : Sites.label(tab?.url))
+                        .font(.subheadline)
+                        .foregroundStyle(tab?.url == nil ? Color.muted : Color.ink)
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                        .contentTransition(.opacity)
+                }
+                .offset(x: drag * 0.6)
+                .opacity(1 - min(abs(drag) / 160, 0.6))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.leading, tab?.url == nil ? 0 : 34)
+            }
+            .buttonStyle(Press(scale: 0.98))
+            .accessibilityHint("Adresse oder Suche eingeben")
+            if let tab, tab.url != nil {
+                Button { if tab.isLoading { tab.webView?.stopLoading() } else { tab.reload() } } label: {
+                    Image(systemName: tab.isLoading ? "xmark" : "arrow.clockwise")
+                        .font(.system(size: 14, weight: .medium))
+                        .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(Color.muted)
+                        .frame(width: 38, height: 42)
+                }
+                .buttonStyle(Press())
+                .accessibilityLabel(tab.isLoading ? "Laden abbrechen" : "Neu laden")
+            }
+        }
+        .frame(height: 42)
+        .background(Color.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 4)
+        .highPriorityGesture(DragGesture(minimumDistance: 14)
+            .updating($drag) { value, drag, _ in drag = abs(value.translation.width) > abs(value.translation.height) ? value.translation.width : 0 }
+            .onEnded { value in
+                let (dx, dy) = (value.translation.width, value.translation.height)
+                if abs(dx) > 60, abs(dx) > abs(dy) { step(dx < 0 ? 1 : -1) } else if dy < -30, abs(dy) > abs(dx) { openTabs() }
+            })
+    }
+
+    private func step(_ offset: Int) {
+        guard let index = browser.tabs.firstIndex(where: { $0.id == browser.activeID }), browser.tabs.indices.contains(index + offset) else { return }
+        browser.activate(browser.tabs[index + offset])
+        switches += 1
+    }
+
+    private func openTabs() {
+        let tab = browser.active
+        Task {
+            await tab?.takeSnapshot()
+            ui.showsTabs = true
+        }
+    }
+}
+
+struct BarButton: View {
+    var symbol: String
+    var label: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(Color.muted).frame(width: 44, height: 44)
+        }
+        .buttonStyle(Press())
+        .accessibilityLabel(label)
+    }
+}
+
+/// Der Kern des Browsers: wächst und färbt sich, sobald ein Video erkannt wurde.
+struct VideosButton: View {
+    @Environment(Browser.self) private var browser
+    @Environment(Interface.self) private var ui
+
+    var body: some View {
+        let count = browser.active?.videos.count ?? 0
+        Button { ui.sheet = .videos } label: {
+            HStack(spacing: 6) {
+                Image(systemName: count > 0 ? "play.rectangle.fill" : "play.rectangle")
+                    .font(.system(size: 16, weight: .medium))
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: count)
+                if count > 0 {
+                    Text("\(count)").font(.subheadline.weight(.semibold).monospacedDigit()).contentTransition(.numericText(value: Double(count))).transition(.scale(scale: 0.4).combined(with: .opacity))
+                }
+            }
+            .foregroundStyle(count > 0 ? Color.onBrand : Color.muted)
+            .padding(.horizontal, count > 0 ? 12 : 0)
+            .frame(minWidth: 44)
+            .frame(height: 42)
+            .background(count > 0 ? Color.brand : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(Press())
+        .animation(.pop, value: count)
+        .sensoryFeedback(.success, trigger: count > 0) { !$0 && $1 }
+        .accessibilityLabel(count == 0 ? "Videos, keine erkannt" : count == 1 ? "1 Video erkannt" : "\(count) Videos erkannt")
+    }
+}
+
+struct ProgressLine: View {
+    @Environment(Browser.self) private var browser
+
+    var body: some View {
+        let tab = browser.active, loading = tab?.isLoading == true
+        ZStack(alignment: .leading) {
+            Rectangle().fill(Color.line).frame(height: 1 / 3)
+            Rectangle().fill(Color.brand).frame(height: 2)
+                .scaleEffect(x: loading ? max(0.05, tab?.progress ?? 0) : 1, anchor: .leading)
+                .opacity(loading ? 1 : 0)
+                .animation(.easeOut(duration: 0.3), value: tab?.progress)
+                .animation(.easeOut(duration: 0.35), value: loading)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Eingabe direkt über der Tastatur. Der beste Vorschlag liegt am nächsten am Daumen.
+struct AddressEditor: View {
+    @Environment(Browser.self) private var browser
+    @Environment(Interface.self) private var ui
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let links = browser.suggestions(for: text)
+        VStack(spacing: 0) {
+            Color.clear.contentShape(Rectangle()).onTapGesture { close() }.accessibilityHidden(true)
+            VStack(spacing: 4) {
+                ForEach(links.reversed()) { link in
+                    Button { browser.go(link.url); close() } label: { LinkRow(link: link) }
+                        .buttonStyle(Press(scale: 0.98))
+                        .transition(.opacity.combined(with: .offset(y: 8)))
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+            .animation(.smoothMove, value: links)
+            HStack(spacing: 4) {
+                HStack(spacing: 0) {
+                    TextField("Suchen oder Adresse eingeben", text: $text)
+                        .focused($focused)
+                        .keyboardType(.webSearch)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit { browser.go(text); close() }
+                        .padding(.leading, 15)
+                    if !text.isEmpty {
+                        Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.muted).frame(width: 42, height: 46) }.accessibilityLabel("Eingabe löschen")
+                    }
+                }
+                .frame(height: 46)
+                .background(Color.raised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.brand, lineWidth: 1.5))
+                Button("Abbrechen") { close() }.font(.subheadline).foregroundStyle(Color.brand).padding(.horizontal, 10).frame(minHeight: 44)
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 4)
+            .padding(.vertical, 8)
+        }
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
+        .background(Color.surface.ignoresSafeArea())
+        .onAppear {
+            text = browser.active?.url?.absoluteString ?? ""
+            focused = true
+            // Alles markieren, damit Tippen die alte Adresse ersetzt.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
+        }
+    }
+
+    private func close() {
+        focused = false
+        ui.isEditing = false
+    }
+}

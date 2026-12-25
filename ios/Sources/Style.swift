@@ -1,0 +1,97 @@
+import SwiftUI
+
+/// Zwei Graustufen und eine Akzentfarbe aus dem Neurave-Logo, dieselben Werte wie auf dem PC.
+extension Color {
+    static let strip = dynamic(0xECEEF1, 0x0F1013)
+    static let surface = dynamic(0xFFFFFF, 0x17181C)
+    static let raised = dynamic(0xF3F4F6, 0x212329)
+    static let line = dynamic(0xE3E5E9, 0x2B2D34)
+    static let ink = dynamic(0x141519, 0xF1F1F4)
+    static let muted = dynamic(0x666A73, 0x92959E)
+    static let brand = dynamic(0x5B3FD6, 0xB29CFF)
+    static let onBrand = dynamic(0xFFFFFF, 0x160D33)
+
+    private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? color(dark) : color(light) })
+    }
+    private static func color(_ hex: UInt32) -> UIColor {
+        UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+    }
+}
+
+extension Animation {
+    static let smoothMove = Animation.spring(duration: 0.38, bounce: 0.14)
+    static let pop = Animation.spring(duration: 0.45, bounce: 0.38)
+}
+
+/// Gibt beim Drücken leicht nach.
+struct Press: ButtonStyle {
+    var scale = 0.92
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.spring(duration: 0.25, bounce: 0.3), value: configuration.isPressed)
+    }
+}
+
+struct PillButton: View {
+    var title: String
+    var symbol: String
+    var primary = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) { PillLabel(title: title, symbol: symbol, primary: primary) }.buttonStyle(Press(scale: 0.96))
+    }
+}
+
+struct PillLabel: View {
+    var title: String
+    var symbol: String
+    var primary = false
+
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .font(.subheadline.weight(primary ? .semibold : .regular))
+            .lineLimit(1)
+            .padding(.horizontal, 15)
+            .frame(minHeight: 44)
+            .foregroundStyle(primary ? Color.onBrand : Color.ink)
+            .background(primary ? Color.brand : Color.raised, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+    }
+}
+
+/// Anfangsbuchstabe statt Seitensymbol, damit keine Anfrage an fremde Dienste nötig ist.
+struct Letter: View {
+    var url: String
+    var size: CGFloat = 32
+
+    var body: some View {
+        Text(Sites.label(URL(string: url)).prefix(1).uppercased())
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .foregroundStyle(Color.brand)
+            .frame(width: size, height: size)
+            .background(Color.brand.opacity(0.13), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+struct LinkRow: View {
+    var link: Link
+    var body: some View {
+        HStack(spacing: 13) {
+            Letter(url: link.url)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(link.title.isEmpty ? Sites.label(URL(string: link.url)) : link.title).foregroundStyle(Color.ink)
+                Text(link.url.replacingOccurrences(of: "https://", with: "")).font(.footnote).foregroundStyle(Color.muted)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            if link.isBookmark { Image(systemName: "star.fill").font(.footnote).foregroundStyle(Color.brand).accessibilityLabel("Lesezeichen") }
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
