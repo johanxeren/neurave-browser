@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Player</title>
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+<video id="video" controls autoplay playsinline></video>
+<div id="tools" hidden>
+  <label id="qualityBox">Qualität <select id="quality"></select></label>
+  <label id="audioBox">Ton <select id="audio"></select></label>
+  <label>Tempo <select id="speed"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></label>
+  <button id="pip">Bild im Bild</button>
+</div>
+<div id="error" role="alert" hidden><p id="text"></p><button id="retry">Erneut versuchen</button></div>
+<script src="vendor/hls.min.js"></script>
+<script src="vendor/shaka.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

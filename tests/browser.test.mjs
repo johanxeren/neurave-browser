@@ -1,0 +1,170 @@
+// Prüft Erkennung, Oberfläche, Werbeschutz und Player in einem echten Chromium. Das Windows-Programm wird dabei nachgestellt.
+// Benötigt ffmpeg und Chrome (Pfad über CHROME änderbar).
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, extname } from 'node:path';
+import { chromium } from 'playwright-core';
+await import('../shared/media.js');
+
+const ORIGIN = 'https://browser.neurave.internal';
+const SHOTS = process.env.SHOTS;
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.m3u8': 'application/vnd.apple.mpegurl', '.mpd': 'application/dash+xml', '.mp4': 'video/mp4', '.ts': 'video/mp2t', '.m4s': 'video/iso.segment' };
+const policy = /const string Policy = "([^"]+)"/.exec(readFileSync('windows/Shell.cs', 'utf8'))[1];
+let chrome, clips;
+const wait = async (check, text) => { for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail('Zeit abgelaufen: ' + text); };
+const errors = page => { const list = []; page.on('pageerror', e => list.push(e.message)); page.on('console', m => { if (process.env.DEBUG) console.log(m.text()); if (m.type() === 'error' && !/404/.test(m.text())) list.push(m.text()); }); return list; };
+
+before(async () => {
+  clips = mkdtempSync(join(tmpdir(), 'clips-'));
+  const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { cwd: clips });
+  ff('-f', 'lavfi', '-i', 'testsrc=s=640x360:r=25:d=8', '-f', 'lavfi', '-i', 'sine=d=8', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '50', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', 'film.mp4');
+  ff('-i', 'film.mp4', '-c', 'copy', '-hls_time', '4', '-hls_list_size', '0', 'low.m3u8');
+  ff('-i', 'film.mp4', '-c', 'copy', '-f', 'dash', 'film.mpd');
+  writeFileSync(join(clips, 'master.m3u8'), '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=1280x720\nlow.m3u8?hd\n');
+  chrome = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
+});
+after(() => chrome?.close());
+
+/** Seite mit nachgestellter Brücke zum Programm. */
+async function bridged(options = {}) {
+  const page = await chrome.newPage({ viewport: { width: 1280, height: 800 }, ...options });
+  const sent = [];
+  await page.exposeBinding('__post', ({ frame }, json) => { const m = JSON.parse(json); sent.push(typeof m === 'object' ? { ...m, frame: frame.url() } : m); });
+  await page.addInitScript(() => {
+    const target = new EventTarget();
+    window.chrome = { webview: { postMessage: m => window.__post(JSON.stringify(m)), addEventListener: (...a) => target.addEventListener(...a) } };
+    window.__receive = data => target.dispatchEvent(new MessageEvent('message', { data }));
+  });
+  return { page, sent, push: data => page.evaluate(d => window.__receive(d), data) };
+}
+async function serveUi(page) {
+  await page.route(ORIGIN + '/**', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/p') {
+      const original = new URL(url.searchParams.get('u'));
+      if (original.pathname === '/moved.m3u8') return reply(route, 'master.m3u8', { 'X-Final-Url': 'https://cdn.example/clips/master.m3u8' });
+      if (!original.pathname.startsWith('/clips/')) return route.fulfill({ status: 404 });
+      return reply(route, original.pathname.slice(7), {});
+    }
+    const file = join('windows/ui', url.pathname);
+    return existsSync(file) ? route.fulfill({ body: readFileSync(file), headers: { 'content-type': types[extname(file)] || 'application/octet-stream', 'content-security-policy': policy } }) : route.fulfill({ status: 404 });
+  });
+}
+function reply(route, name, extra) {
+  const file = join(clips, name);
+  if (!existsSync(file)) return route.fulfill({ status: 404 });
+  const data = readFileSync(file), range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || '');
+  const headers = { 'content-type': types[extname(name)] || 'text/plain', 'access-control-allow-origin': '*', ...extra };
+  if (!range) return route.fulfill({ body: data, headers });
+  // Wie im Programm: offene Bereiche werden in Stücken beantwortet.
+  const from = +range[1], to = Math.min(range[2] ? +range[2] : from + 65535, data.length - 1);
+  return route.fulfill({ status: 206, body: data.subarray(from, to + 1), headers: { ...headers, 'content-range': `bytes ${from}-${to}/${data.length}` } });
+}
+
+test('Erkennung: Rahmen, getarnte Manifeste, Blob, MP4, dynamische Elemente', async () => {
+  const { page, sent } = await bridged();
+  await page.addInitScript({ path: 'shared/detect.js' });
+  const master = readFileSync(join(clips, 'master.m3u8'), 'utf8');
+  const pages = {
+    'https://site.example/': '<title>Film</title><video src="https://cdn.example/clips/film.mp4"></video><iframe src="https://player.example/embed"></iframe><a href="https://ziel.example/x">x</a>',
+    'https://player.example/embed': `<script>
+      fetch('https://api.example/get?id=1').then(r => r.text());
+      const x = new XMLHttpRequest(); x.open('GET', 'https://api.example/get?id=2'); x.responseType = 'arraybuffer'; x.send();
+      URL.createObjectURL(new Blob(['#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=1\\nhttps://cdn.example/blob/inner.m3u8'], { type: 'application/x-mpegurl' }));
+      setTimeout(() => { const v = document.createElement('video'); v.src = 'https://cdn.example/spaet.webm'; document.body.append(v); }, 200);
+      fetch('https://api.example/json').then(r => r.json()).then(j => { window.ok = j.ok; });
+    </script>`
+  };
+  await page.route('**/*', route => {
+    const url = route.request().url();
+    if (pages[url]) return route.fulfill({ contentType: 'text/html', body: pages[url] });
+    if (url.includes('/get?')) return route.fulfill({ contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: master });
+    if (url.endsWith('/json')) return route.fulfill({ json: { ok: true }, headers: { 'access-control-allow-origin': '*' } });
+    return route.fulfill({ status: 404 });
+  });
+  const problems = errors(page);
+  await page.goto('https://site.example/');
+  const found = (part, body) => sent.some(m => m.neurave === 'media' && m.d.url.includes(part) && (!body || m.d.body.startsWith('#EXTM3U')));
+  await wait(() => found('film.mp4') && found('id=1', true) && found('id=2', true) && found('inner.m3u8') && found('spaet.webm'), 'alle Quellen gemeldet');
+  assert.ok(sent.find(m => m.d?.url?.includes('id=1')).frame.startsWith('https://player.example'));
+  assert.ok(!found('/json'));
+  assert.equal(await page.frames()[1].evaluate('window.ok'), true);
+  await page.click('a', { noWaitAfter: true });
+  await wait(() => sent.some(m => m.neurave === 'intent' && m.d.url === 'https://ziel.example/x'), 'Linkklick');
+  assert.deepEqual(problems.filter(p => !/Failed to load/.test(p)), []);
+  await page.close();
+});
+
+test('Oberfläche: Werbeschutz antwortet, Videoliste, Vorschläge, keine Fehler', async () => {
+  for (const colorScheme of ['dark', 'light']) {
+    const { page, sent, push } = await bridged({ colorScheme });
+    await serveUi(page);
+    const problems = errors(page);
+    await page.goto(ORIGIN + '/index.html');
+    await wait(() => sent.some(m => m.cmd === 'engine.status' && m.status === 'ready'), 'Filter bereit');
+    const ask = async (id, m) => { await push({ type: 'engine', id, ...m }); await wait(() => sent.some(x => x.cmd === 'engine.answer' && x.id === id), 'Antwort'); return sent.find(x => x.id === id).answer; };
+    assert.equal((await ask(1, { op: 'match', url: 'https://securepubads.g.doubleclick.net/tag/js/gpt.js', source: 'https://news.example/', kind: 'image' })).block, true);
+    assert.deepEqual(await ask(2, { op: 'match', url: 'https://news.example/app.js', source: 'https://news.example/', kind: 'script' }), {});
+    assert.ok((await ask(3, { op: 'match', url: 'https://imasdk.googleapis.com/js/sdkloader/ima3.js', source: 'https://news.example/', kind: 'script' })).body);
+    assert.ok((await ask(4, { op: 'cosmetics', url: 'https://news.example/', dom: { classes: ['ad-slot'], ids: [], hrefs: [] } })).styles.includes('.ad-slot'));
+
+    const item = (title, url) => ({ title, url, icon: '' });
+    await push({ type: 'settings', adblock: true, secureDns: true, restoreSession: true, saveHistory: true, search: 'duckduckgo', theme: 'system', engine: 'ready', engineUpdated: 0, version: '1.0.0' });
+    await push({ type: 'home', bookmarks: [item('Wikipedia', 'https://de.wikipedia.org/'), item('Tagesschau', 'https://www.tagesschau.de/')], frequent: [item('YouTube', 'https://www.youtube.com/'), item('GitHub', 'https://github.com/')] });
+    const tab = { id: 'a', url: '', title: '', icon: '', loading: false, blocked: 0 };
+    const state = tabs => ({ type: 'state', tabs, active: 'a', dns: 'secure', ads: true, popups: false, bookmarked: false });
+    await push(state([tab, { ...tab, id: 'b', url: 'https://github.com/', title: 'GitHub', audible: true }]));
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/start-${colorScheme}.png` });
+    await push(state([{ ...tab, url: 'https://filme.example/film', title: '<img src=x onerror=alert(1)> Testfilm', blocked: 14, back: true }, { ...tab, id: 'b', url: 'https://github.com/', title: 'GitHub', audible: true }]));
+    const read = name => readFileSync(join(clips, name), 'utf8');
+    const report = r => push({ type: 'media', tab: 'a', report: { page: 'https://filme.example/film', source: 'network', mime: '', body: '', ...r } });
+    await report({ url: 'https://cdn.example/clips/low.m3u8', body: read('low.m3u8') });
+    await report({ url: 'https://cdn.example/clips/master.m3u8', body: read('master.m3u8') });
+    await report({ url: 'https://cdn.example/clips/film.mpd', body: read('film.mpd') });
+    await report({ url: 'https://cdn.example/nur-adresse.m3u8' });
+    await wait(() => sent.some(m => m.cmd === 'manifest' && m.url.endsWith('nur-adresse.m3u8')), 'Manifest wird nachgeladen');
+    await page.click('#videos');
+    assert.equal(await page.locator('.video').count(), 3);
+    const facts = await page.locator('.video .facts').allTextContents();
+    assert.ok(facts.some(f => f.includes('bis 720p') && f.includes('HLS')), facts.join('|'));
+    assert.ok(facts.some(f => f.includes('360p') && f.includes('DASH') && f.includes('0:08')), facts.join('|'));
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/videos-${colorScheme}.png` });
+    await page.click('.video .button.primary');
+    assert.ok(sent.find(m => m.cmd === 'play').video.url.startsWith('https://cdn.example/clips/'));
+
+    await page.fill('#input', 'git');
+    await push({ type: 'suggestions', query: 'git', items: [item('GitHub', 'https://github.com/'), item('Git', 'https://git-scm.com/')] });
+    await wait(() => sent.filter(m => m.cmd === 'place').at(-1).cover > 50, 'Vorschläge verdecken die Seite');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/suche-${colorScheme}.png` });
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await wait(() => sent.some(m => m.cmd === 'navigate' && m.input === 'https://github.com/'), 'Vorschlag geöffnet');
+    await wait(() => sent.filter(m => m.cmd === 'place').at(-1).cover === 0, 'Seite wieder frei');
+    for (const name of ['settings', 'history', 'downloads', 'bookmarks', 'shield']) { await page.click('#' + name); if (SHOTS && name !== 'history') await page.screenshot({ path: `${SHOTS}/${name}-${colorScheme}.png` }); }
+    await push({ type: 'popup', tab: 'a', host: 'werbung.example', canOpen: true });
+    await page.click('#over .button');
+    await wait(() => sent.some(m => m.cmd === 'popup'), 'Popup geöffnet');
+    assert.deepEqual(problems, []);
+    await page.close();
+  }
+});
+
+for (const [type, url] of [['hls', 'https://cdn.example/clips/master.m3u8'], ['hls', 'https://alt.example/moved.m3u8'], ['dash', 'https://cdn.example/clips/film.mpd'], ['file', 'https://cdn.example/clips/film.mp4']])
+  test('Player spielt und springt: ' + type + ' ' + url, async () => {
+    const { page, sent, push } = await bridged();
+    await serveUi(page);
+    const problems = errors(page);
+    await page.goto(ORIGIN + '/player.html');
+    await wait(() => sent.includes('ready'), 'Player bereit');
+    await push({ type, url, title: 'Test' });
+    await wait(() => page.evaluate('video.currentTime > 0.3 && video.videoWidth === 640'), 'Wiedergabe');
+    await page.evaluate('video.currentTime = 6');
+    await wait(() => page.evaluate('video.currentTime > 6.2 || video.ended'), 'Springen');
+    assert.equal(await page.isVisible('#error'), false);
+    assert.equal(await page.isVisible('#tools'), true);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/player-${type}.png` });
+    assert.deepEqual(problems, []);
+    await page.close();
+  });

@@ -1,0 +1,10 @@
+Neurave Browser enthält Software Dritter:
+
+Microsoft.Web.WebView2   BSD-3-Clause    https://www.nuget.org/packages/Microsoft.Web.WebView2
+.NET Runtime             MIT             https://github.com/dotnet/runtime
+@ghostery/adblocker      MPL-2.0         https://github.com/ghostery/adblocker
+tldts-experimental       MIT             https://github.com/remusao/tldts
+hls.js                   Apache-2.0      https://github.com/video-dev/hls.js
+Shaka Player             Apache-2.0      https://github.com/shaka-project/shaka-player
+
+Die Filterlisten (EasyList, EasyPrivacy, uBlock Origin und weitere) stehen unter den Lizenzen ihrer Autoren.

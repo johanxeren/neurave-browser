@@ -1,0 +1,157 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace NeuraveBrowser;
+
+/// <summary>NeuraveBrowser.exe --selbsttest bericht.json prüft das echte Programm samt WebView2 mit einem eigenen, leeren Profil.
+/// Die Testseiten kommen von diesem PC; das normale Profil bleibt unberührt.</summary>
+internal static class SelfTest
+{
+    const string Manifest = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=1280x720\nhd.m3u8\n";
+
+    public static int Run(string report)
+    {
+        var folder = Directory.CreateTempSubdirectory("neurave-selbsttest-").FullName;
+        using var server = new Server();
+        var results = new JsonObject();
+        var failed = 0;
+        using (var form = new MainForm(null, folder))
+        {
+            form.Data.Settings.AllowLocal = true;
+            form.Data.Settings.SecureDns = false;
+            var sent = new List<JsonObject>();
+            form.Ui.Sent += m => sent.Add((JsonObject)m.DeepClone());
+            form.Shown += async (_, _) =>
+            {
+                try { await Steps(form, server.Port, sent, Check); }
+                catch (Exception e) { results["Abbruch"] = e.ToString(); failed++; }
+                form.Close();
+            };
+            async Task Check(string name, Func<Task<bool>> test)
+            {
+                var ok = false;
+                string? error = null;
+                try { for (var i = 0; i < 80 && !(ok = await test()); i++) await Task.Delay(100); }
+                catch (Exception e) { error = e.Message; }
+                results[name] = ok ? "ok" : "FEHLER" + (error == null ? "" : ": " + error);
+                if (!ok) failed++;
+            }
+            Application.Run(form);
+        }
+        results["Fehler"] = failed;
+        File.WriteAllText(report, results.ToJsonString(new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        try { Directory.Delete(folder, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return failed;
+    }
+
+    static async Task Steps(MainForm form, int port, List<JsonObject> sent, Func<string, Func<Task<bool>>, Task> check)
+    {
+        string site = $"http://127.0.0.1:{port}/", other = $"http://localhost:{port}/";
+        Task<bool> Is(bool value) => Task.FromResult(value);
+        bool Media(string part, bool body = false) => sent.Any(m => m["type"]?.GetValue<string>() == "media" && m["report"]!["url"]!.GetValue<string>().Contains(part) && (!body || m["report"]!["body"]!.GetValue<string>().StartsWith("#EXTM3U")));
+
+        await check("Oberfläche und Tab gestartet", () => Is(form.TabHost is { Active: not null }));
+        await check("Werbefilter geladen", () => Is(form.Ui.EngineReady));
+        var tabs = form.TabHost!;
+        async Task<string> Js(string code) => tabs.Active?.Core is { } core ? await core.ExecuteScriptAsync(code) : "";
+
+        await tabs.Go(tabs.Active, site);
+        await check("Seite geladen", async () => await Js("document.title") == "\"Selbsttest\"");
+        await check("Manifest im eingebetteten Player erkannt", () => Is(Media("/getarnt", true)));
+        await check("Manifest im Netzwerk erkannt", () => Is(Media("/film.m3u8", true)));
+        await check("MP4 erkannt", () => Is(Media("/film.mp4")));
+        await check("Werbeskript blockiert", async () => await Js("window.werbung") == "\"blockiert\"" && tabs.Active!.Blocked > 0);
+        await check("Werbefläche ausgeblendet", async () => await Js("getComputedStyle(document.querySelector('.ad-slot')).display") == "\"none\"");
+        await check("Verlauf gespeichert", () => Is(form.Data.History("", 10).Any(v => v.Url == site && v.Title == "Selbsttest")));
+
+        var count = tabs.All.Count;
+        await Js($"window.open('{other}leer')");
+        await check("Popup ohne Klick blockiert", () => Is(sent.Any(m => m["type"]?.GetValue<string>() == "popup") && tabs.All.Count == count));
+        await Js("location.href='http://ad.doubleclick.net/klick'");
+        await check("Werbe-Weiterleitung blockiert", () => Is(sent.Any(m => m["redirect"]?.GetValue<bool>() == true)));
+        await Task.Delay(500);
+        await check("Seite bleibt nach blockierter Weiterleitung stehen", async () => await Js("document.title") == "\"Selbsttest\"" && tabs.Active!.Url == site);
+        await Js($"location.href='{other}leer'");
+        await check("Normale Weiterleitung funktioniert", async () => await Js("document.title") == "\"Leer\"");
+        await check("Zurück ist möglich", () => Is(tabs.Active!.Core!.CanGoBack));
+
+        var from = tabs.Active!;
+        await tabs.Play(from, new() { ["url"] = site + "film.mp4", ["type"] = "file", ["title"] = "Test" });
+        await check("Eigener Player spielt", async () => await Js("document.getElementById('video').currentTime > 0.3") == "true");
+        tabs.Close(tabs.Active!);
+        await check("Tab geschlossen", () => Is(tabs.All.Count == count));
+
+        await tabs.Open(site + "leer");
+        await check("Zweiter Tab lädt", async () => await Js("document.title") == "\"Leer\"");
+        form.Data.Settings.AllowLocal = false;
+        await check("Zugriff auf diesen PC gesperrt", async () => await Js($"(()=>{{fetch('{site}film.m3u8?'+Math.random()).then(r=>window.zugriff=r.status,()=>window.zugriff=0);return window.zugriff??null}})()") is "502" or "0");
+    }
+
+    sealed class Server : IDisposable
+    {
+        readonly TcpListener listener = new(IPAddress.Loopback, 0);
+        readonly byte[] film;
+        public int Port { get; }
+
+        public Server()
+        {
+            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("selbsttest.mp4")!;
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            film = copy.ToArray();
+            listener.Start();
+            Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            _ = Task.Run(async () =>
+            {
+                try { while (true) { var client = await listener.AcceptTcpClientAsync(); _ = Task.Run(() => Serve(client)); } }
+                catch (Exception e) when (e is SocketException or ObjectDisposedException) { }
+            });
+        }
+
+        async Task Serve(TcpClient client)
+        {
+            using var _ = client;
+            try
+            {
+                var stream = client.GetStream();
+                using var reader = new StreamReader(stream, Encoding.ASCII, false, 4096, true);
+                var path = (await reader.ReadLineAsync())?.Split(' ').ElementAtOrDefault(1)?.Split('?')[0];
+                long from = 0, to = film.Length - 1;
+                var ranged = false;
+                while (await reader.ReadLineAsync() is { Length: > 0 } line)
+                    if (line.StartsWith("Range: bytes=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var parts = line[13..].Split('-');
+                        ranged = long.TryParse(parts[0], out from);
+                        if (long.TryParse(parts[1], out var end)) to = Math.Min(end, to);
+                    }
+                var (type, body) = path switch
+                {
+                    "/" => ("text/html", Encoding.UTF8.GetBytes($"""
+                        <!doctype html><meta charset="utf-8"><title>Selbsttest</title>
+                        <div class="ad-slot">Werbung</div>
+                        <script src="http://ad.doubleclick.net/tag.js" onload="window.werbung='geladen'" onerror="window.werbung='blockiert'"></script>
+                        <video src="/film.mp4" muted preload="auto"></video><iframe src="http://localhost:{Port}/rahmen"></iframe>
+                        """)),
+                    "/rahmen" => ("text/html", "<!doctype html><script>fetch('/getarnt').then(r=>r.text());fetch('/film.m3u8')</script>"u8.ToArray()),
+                    "/leer" => ("text/html", "<!doctype html><title>Leer</title>"u8.ToArray()),
+                    "/getarnt" => ("text/plain", Encoding.UTF8.GetBytes(Manifest)),
+                    "/film.m3u8" => ("application/vnd.apple.mpegurl", Encoding.UTF8.GetBytes(Manifest)),
+                    "/film.mp4" => ("video/mp4", film[(int)from..(int)(to + 1)]),
+                    _ => ("", Array.Empty<byte>())
+                };
+                var partial = ranged && path == "/film.mp4";
+                var head = $"HTTP/1.1 {(type == "" ? "404 Not Found" : partial ? "206 Partial Content" : "200 OK")}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n{(partial ? $"Content-Range: bytes {from}-{to}/{film.Length}\r\n" : "")}\r\n";
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(head));
+                await stream.WriteAsync(body);
+            }
+            catch (Exception e) when (e is IOException or SocketException) { }
+        }
+
+        public void Dispose() => listener.Stop();
+    }
+}

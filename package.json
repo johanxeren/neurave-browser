@@ -1,0 +1,18 @@
+{
+  "name": "neurave-browser",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node engine/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@ghostery/adblocker": "^2.20.3",
+    "esbuild": "^0.28.2",
+    "hls.js": "^1.7.5",
+    "playwright-core": "^1.66.1",
+    "shaka-player": "^5.4.0",
+    "tldts-experimental": "^7.6.10"
+  }
+}

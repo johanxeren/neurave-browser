@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Neurave Browser</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="tabs" role="tablist" aria-label="Tabs"></div>
+<div id="bar">
+  <button id="back" title="Zurück (Alt+Links)"></button>
+  <button id="forward" title="Vorwärts (Alt+Rechts)"></button>
+  <button id="reload" title="Neu laden (F5)"></button>
+  <form id="address" autocomplete="off">
+    <button type="button" id="shield" title="Schutz auf dieser Seite"></button>
+    <input id="input" spellcheck="false" aria-label="Adresse oder Suche" placeholder="Suchen oder Adresse eingeben">
+    <button type="button" id="star" title="Lesezeichen (Strg+D)"></button>
+  </form>
+  <button id="videos" title="Erkannte Videos (Strg+Umschalt+V)"></button>
+  <button id="bookmarks" title="Lesezeichen (Strg+Umschalt+O)"></button>
+  <button id="history" title="Verlauf (Strg+H)"></button>
+  <button id="downloads" title="Downloads (Strg+J)"></button>
+  <button id="settings" title="Einstellungen"></button>
+</div>
+<div id="progress"></div>
+<main>
+  <section id="page"><div id="home"></div></section>
+  <aside id="panel" hidden></aside>
+</main>
+<div id="over" hidden></div>
+<script src="vendor/media.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
