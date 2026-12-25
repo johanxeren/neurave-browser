@@ -33,6 +33,7 @@ internal sealed class Tabs : IDisposable
     readonly Store store;
     readonly DnsProxy proxy;
     readonly MediaClient media;
+    public MediaClient Media => media;
     readonly CoreWebView2Environment environment;
     readonly string icons, script;
     /// <summary>Reine Werbedomains aus den Filterlisten, für Weiterleitungen und neue Fenster.</summary>
@@ -408,7 +409,7 @@ internal sealed class Tabs : IDisposable
     }
 
     // ---------- Videoerkennung ----------
-    MediaHeaders HeadersFor(Tab tab, string url) =>
+    public MediaHeaders HeadersFor(Tab tab, string url) =>
         tab.Media.TryGetValue(url.Split('#')[0], out var h) ? h : new(tab.Url, "", tab.Core?.Settings.UserAgent ?? "");
 
     void Report(Tab tab, string url, string source, string mime, string body, double size, bool element, bool drm, string frame, string? final = null)
@@ -493,7 +494,7 @@ internal sealed class Tabs : IDisposable
     void SetupPlayer(Tab tab, CoreWebView2 core)
     {
         core.Settings.AreDefaultContextMenusEnabled = false;
-        shell.ServeFiles(core, e => media.Stream(core, e, tab.Headers));
+        shell.ServeFiles(core, e => media.Stream(core, e, Uri.UnescapeDataString(new Uri(e.Request.Uri).Query["?u=".Length..]), tab.Headers));
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Shell.Origin + "/player.html")) e.Cancel = true; };
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.WebMessageReceived += (_, e) => { if (e.Source.StartsWith(Shell.Origin + "/")) core.PostWebMessageAsJson(tab.Video!.ToJsonString()); };

@@ -70,6 +70,24 @@ async function startEngine() {
   worker.postMessage({ start: true, bundled });
 }
 
+// ---------- Videos speichern ----------
+const jobs = new Map(), SAVE_ERRORS = {
+  encrypted: 'Dieses Video ist verschlüsselt und lässt sich nicht speichern.', live: 'Livestreams lassen sich nicht speichern.', expired: 'Der Link ist abgelaufen. Lade die Seite neu und versuche es noch einmal.',
+  network: 'Die Verbindung ist abgebrochen.', format: 'Dieses Videoformat lässt sich nicht speichern.', disk: 'Die Datei konnte nicht geschrieben werden. Prüfe den freien Speicherplatz.', stopped: 'Abgebrochen'
+};
+let saveCode;
+async function startSave({ id, url, kind, height }) {
+  saveCode ??= fetch('vendor/save.worker.js').then(r => r.text()).then(code => URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  const job = new Worker(await saveCode);
+  jobs.set(id, job);
+  const end = result => { stopSave(id); send('saved', { id, ok: result.ok, error: result.error || '' }); };
+  job.onmessage = ({ data }) => data.part === undefined ? end(data) : send('saving', { id, part: data.part });
+  job.onerror = () => end({ ok: false, error: 'format' });
+  job.postMessage({ id, url, type: kind, height, origin: location.origin });
+}
+function stopSave(id) { jobs.get(id)?.terminate(); jobs.delete(id); }
+const canSave = video => !video.drm && !video.info?.live && !video.info?.encrypted;
+
 // ---------- Tableiste ----------
 const strip = $('tabs'), glider = $('glider'), tabNodes = new Map();
 let held = null;
@@ -207,9 +225,7 @@ function renderBar() {
     videos.classList.toggle('found', count > 0);
     counted = count;
   }
-  const running = downloads.filter(d => d.state === 'running').length, button = $('downloads');
-  if (button.hidden && downloads.length) { button.hidden = false; move(button, [{ opacity: 0, transform: 'scale(.5)' }, {}], 400, SPRING); }
-  button.style.color = running ? 'var(--accent)' : '';
+  $('downloads').style.color = downloads.some(d => d.state === 'running') ? 'var(--accent)' : '';
   for (const [id, names] of [['videos', ['videos']], ['downloads', ['downloads']], ['menu', ['bookmarks', 'history', 'settings']]]) $(id).setAttribute('aria-pressed', String(names.includes(panel)));
   swap($('maximize'), state.maximized ? 'restore' : 'maximize'); $('maximize').title = state.maximized ? 'Verkleinern' : 'Maximieren';
 }
@@ -309,6 +325,16 @@ const link = (item, action) => el('div', { className: 'row' }, favicon(item.icon
   el('button', { className: 'text', title: item.url, onclick: () => send('navigate', { input: item.url }), onauxclick: e => { if (e.button === 1) send('open', { url: item.url, background: true }); } }, el('span', { className: 'ellipsis' }, item.title || item.url), el('span', { className: 'ellipsis muted' }, hostOf(item.url))), action);
 const toggle = (label, hint, checked, onchange) => el('label', { className: 'setting' }, el('span', {}, label, hint && el('small', {}, hint)), el('input', { type: 'checkbox', checked, onchange }));
 
+const decodeName = url => { const name = url.split(/[?#]/)[0].split('/').pop() || ''; try { return decodeURIComponent(name).slice(0, 90); } catch { return name.slice(0, 90); } };
+/** Knopf mit Auswahl der Qualität, wenn es mehrere gibt. */
+function saveButton(video, action) {
+  const sizes = [...new Set((video.info?.variants || []).map(v => v.height).filter(Boolean))].sort((a, b) => b - a);
+  const main = button('Speichern', 'download', action);
+  if (sizes.length < 2) return main;
+  const chosen = heights.get(video.url) || sizes[0];
+  return el('span', { className: 'split' }, main, el('select', { title: 'Qualität zum Speichern', 'aria-label': 'Qualität zum Speichern', onchange: e => heights.set(video.url, Number(e.target.value)) },
+    sizes.map(size => el('option', { value: String(size), selected: size === chosen }, size + 'p'))));
+}
 function videoFacts(video) {
   const info = video.info, facts = [];
   if (info?.live) facts.push(el('b', {}, 'Live'));
@@ -321,16 +347,19 @@ function videoFacts(video) {
   if (video.drm) facts.push('DRM-geschützt');
   return facts.flatMap((fact, i) => i ? [' · ', fact] : [fact]);
 }
+const heights = new Map(); // gewählte Qualität je Video
 const PANELS = {
   videos() {
     const tab = active(), list = tab ? videosOf(tab.id) : [];
     if (!list.length) return [media.get(tab?.id)?.drm ? empty('Das Video auf dieser Seite ist mit DRM geschützt. Es läuft nur auf der Seite selbst.') : empty('Auf dieser Seite wurde noch kein Video erkannt.', 'Starte das Video auf der Seite. Viele Seiten laden es erst dann.')];
+    const nameOf = (video, index) => list.length > 1 && index ? decodeName(video.url) || hostOf(video.url) : tab.title || hostOf(tab.url);
     return list.map((video, index) => el('div', { className: 'video' },
-      el('div', { className: 'name' }, list.length > 1 && index ? decodeURIComponent(video.url.split(/[?#]/)[0].split('/').pop() || '').slice(0, 90) || hostOf(video.url) : tab.title || hostOf(tab.url)),
+      el('div', { className: 'name' }, nameOf(video, index)),
       el('div', { className: 'facts' }, videoFacts(video), ' · ', hostOf(video.url)),
       el('div', { className: 'actions' },
         !video.drm && button('Im Player öffnen', 'play', () => send('play', { tab: tab.id, video: { url: video.url, type: video.type, title: tab.title || hostOf(tab.url) } }), !index),
-        button('Link kopieren', 'copy', () => send('copy', { text: video.url })))));
+        canSave(video) && saveButton(video, () => send('save', { tab: tab.id, video: { url: video.url, type: video.type, title: nameOf(video, index), height: heights.get(video.url) || 0 } })),
+        iconButton('copy', 'Link kopieren', () => send('copy', { text: video.url })))));
   },
   bookmarks() { return home.bookmarks.length ? home.bookmarks.map(item => link(item, iconButton('close', 'Lesezeichen entfernen', () => send('bookmark', { url: item.url })))) : [empty('Noch keine Lesezeichen.', 'Der Stern in der Adressleiste speichert die aktuelle Seite.')]; },
   history() {
@@ -345,13 +374,15 @@ const PANELS = {
     return out.length ? out : [empty('Keine Einträge gefunden.')];
   },
   downloads() {
-    if (!downloads.length) return [empty('Noch keine Downloads in dieser Sitzung.')];
-    return downloads.map(d => el('div', { className: 'row' }, el('span', { className: 'text' }, el('span', { className: 'ellipsis', title: d.name }, d.name),
-      el('span', { className: 'muted ellipsis' }, d.state === 'done' ? `${bytes(d.received)} von ${d.host}` : d.state === 'failed' ? 'Abgebrochen' : `${bytes(d.received)}${d.total ? ' von ' + bytes(d.total) : ''}${d.state === 'paused' ? ', angehalten' : ''}`),
-      d.state === 'running' && d.total > 0 && el('span', { className: 'meter' }, el('i', { style: `transform:scaleX(${Math.min(1, d.received / d.total)})` }))),
+    const folder = button('Download-Ordner öffnen', 'open', () => send('download', { id: '', action: 'folder' }));
+    if (!downloads.length) return [empty('Noch keine Downloads.', 'Erkannte Videos speicherst du in der Videoliste.'), el('div', { className: 'foot' }, folder)];
+    return [...downloads.map(d => el('div', { className: 'row' }, el('span', { className: 'text' }, el('span', { className: 'ellipsis', title: d.name }, d.name),
+      el('span', { className: 'muted ellipsis', title: SAVE_ERRORS[d.error] || '' }, d.state === 'done' ? `${bytes(d.received)} von ${d.host}` : d.state === 'failed' ? SAVE_ERRORS[d.error] || 'Abgebrochen' : d.video && !d.total ? `${Math.floor(d.part * 100)} %, ${bytes(d.received)}` : `${bytes(d.received)}${d.total ? ' von ' + bytes(d.total) : ''}${d.state === 'paused' ? ', angehalten' : ''}`),
+      d.state === 'running' && (d.total > 0 || d.video) && el('span', { className: 'meter' }, el('i', { style: `transform:scaleX(${d.part})` }))),
       d.state === 'done' && iconButton('open', 'Im Ordner zeigen', () => send('download', { id: d.id, action: 'show' })),
+      d.state === 'failed' && d.video && iconButton('reload', 'Noch einmal versuchen', () => send('download', { id: d.id, action: 'resume' })),
       d.state === 'paused' && iconButton('play', 'Fortsetzen', () => send('download', { id: d.id, action: 'resume' })),
-      iconButton('close', d.state === 'running' ? 'Abbrechen' : 'Aus der Liste entfernen', () => send('download', { id: d.id, action: d.state === 'running' ? 'cancel' : 'remove' }))));
+      iconButton('close', d.state === 'running' ? 'Abbrechen' : 'Aus der Liste entfernen', () => send('download', { id: d.id, action: d.state === 'running' ? 'cancel' : 'remove' })))), el('div', { className: 'foot' }, folder)];
   },
   shield() {
     const tab = active();
@@ -416,7 +447,16 @@ const receive = {
   settings(m) { settings = m; render(); },
   home(m) { home = m; renderHome(); renderPanel(); },
   history(m) { historyItems = m.items; renderPanel(); },
-  downloads(m) { downloads = m.items; renderBar(); renderPanel(); },
+  downloads(m) {
+    const before = new Map(downloads.map(d => [d.id, d.state]));
+    downloads = m.items; renderBar(); renderPanel();
+    for (const d of downloads) if (before.get(d.id) === 'running' && panel !== 'downloads') {
+      if (d.state === 'done') notice('Gespeichert: ' + d.name, [button('Im Ordner zeigen', 'open', () => { closeOverlay(); send('download', { id: d.id, action: 'show' }); })], 6000);
+      else if (d.state === 'failed' && d.error && d.error !== 'stopped') notice(SAVE_ERRORS[d.error] || 'Der Download ist fehlgeschlagen.', [], 6000);
+    }
+  },
+  save(m) { startSave(m); },
+  'save.stop'(m) { stopSave(m.id); },
   suggestions(m) { if (!editing || m.query !== input.value.trim()) return; suggestions = m.items; if (suggestions.length) showSuggestions(); else closeOverlay(); },
   focus() { input.focus(); input.select(); },
   panel(m) { togglePanel(m.name); },

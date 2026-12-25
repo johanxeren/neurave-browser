@@ -126,6 +126,14 @@ main { flex: 1; display: flex; min-height: 0; background: var(--surface); positi
 .button.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
 .button svg { width: 14px; height: 14px; }
 
+.video .iconbutton { width: 34px; height: 34px; background: var(--raised); color: var(--text); }
+.video .iconbutton:hover { background: var(--press); }
+.split { display: inline-flex; }
+.split .button { border-radius: 10px 0 0 10px; padding-right: 9px; }
+.split select { height: 34px; padding: 0 4px; border: 0; border-left: 1px solid var(--line); border-radius: 0 10px 10px 0; background: var(--raised); font-variant-numeric: tabular-nums; }
+.split select:hover { background: var(--press); }
+.foot { padding: 14px 8px; }
+
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 8px; }
 .setting small { display: block; color: var(--muted); font-size: 12px; }
 .setting select { height: 34px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--raised); }

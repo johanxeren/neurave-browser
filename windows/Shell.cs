@@ -14,6 +14,8 @@ internal sealed class Shell(string icons)
     static readonly string Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "ui")) + Path.DirectorySeparatorChar;
 
     public WebView2 View { get; } = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(15, 16, 19) };
+    /// <summary>Beantwortet /load und /write beim Speichern von Videos.</summary>
+    public Func<CoreWebView2WebResourceRequestedEventArgs, Task>? Route;
     public event Action<JsonObject>? Message;
     /// <summary>Für den Selbsttest: alles, was an die Oberfläche geht.</summary>
     public event Action<JsonObject>? Sent;
@@ -40,7 +42,7 @@ internal sealed class Shell(string icons)
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Origin + "/")) e.Cancel = true; };
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.ProcessFailed += (_, e) => { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) core.Reload(); };
-        ServeFiles(core);
+        ServeFiles(core, e => Route?.Invoke(e) ?? Task.CompletedTask);
         core.WebMessageReceived += (_, e) =>
         {
             if (!e.Source.StartsWith(Origin + "/") || JsonNode.Parse(e.WebMessageAsJson) is not JsonObject m) return;
@@ -69,7 +71,7 @@ internal sealed class Shell(string icons)
         {
             if (!e.Request.Uri.StartsWith(Origin + "/")) return;
             var path = Uri.UnescapeDataString(new Uri(e.Request.Uri).AbsolutePath);
-            if (path == "/p" && stream != null)
+            if (path is "/p" or "/load" or "/write" && stream != null)
             {
                 using var deferral = e.GetDeferral();
                 await stream(e);

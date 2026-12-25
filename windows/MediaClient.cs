@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using Microsoft.Web.WebView2.Core;
 
 namespace NeuraveBrowser;
@@ -17,7 +18,7 @@ internal sealed class MediaClient(DnsProxy proxy) : IDisposable
     })
     { Timeout = TimeSpan.FromSeconds(30), DefaultRequestVersion = HttpVersion.Version20 };
 
-    async Task<(HttpResponseMessage response, string url)> Get(string url, MediaHeaders headers, string? range, CoreWebView2CookieManager cookies)
+    async Task<(HttpResponseMessage response, string url)> Get(string url, MediaHeaders headers, string? range, CoreWebView2CookieManager cookies, CancellationToken stop = default)
     {
         for (var hop = 0; ; hop++)
         {
@@ -27,7 +28,7 @@ internal sealed class MediaClient(DnsProxy proxy) : IDisposable
             Add("Referer", headers.Referer); Add("Origin", headers.Origin); Add("User-Agent", headers.UserAgent); Add("Range", range);
             // Cookies je Ziel neu bestimmen, damit eine Weiterleitung sie nie an eine fremde Domain trägt.
             Add("Cookie", string.Join("; ", (await cookies.GetCookiesAsync(url)).Select(c => c.Name + "=" + c.Value)));
-            var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop);
             if ((int)response.StatusCode is < 300 or >= 400 || response.Headers.Location is not { } location || hop == 8) return (response, url);
             response.Dispose();
             url = new Uri(new Uri(url), location).AbsoluteUri;
@@ -58,13 +59,54 @@ internal sealed class MediaClient(DnsProxy proxy) : IDisposable
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException) { return null; }
     }
 
+    /// <summary>Lädt eine ganze Datei. Nach einer Unterbrechung geht es an derselben Stelle weiter.</summary>
+    public async Task Save(string url, MediaHeaders headers, FileStream file, Action<long, long> progress, CoreWebView2CookieManager cookies, CancellationToken stop)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                var had = file.Length;
+                var (response, _) = await Get(url, headers, had > 0 ? $"bytes={had}-" : null, cookies, stop);
+                using (response)
+                {
+                    response.EnsureSuccessStatusCode();
+                    if (response.StatusCode != HttpStatusCode.PartialContent) file.SetLength(0);
+                    var total = response.Content.Headers.ContentLength is { } rest ? file.Length + rest : 0;
+                    await Task.Run(() => Copy(response, file, total, progress, stop), CancellationToken.None);
+                    if (total > 0 && file.Length < total) throw new HttpRequestException("Verbindung unterbrochen");
+                }
+                return;
+            }
+            catch (Exception e) when (!stop.IsCancellationRequested && attempt < 6 && e is OperationCanceledException or HttpIOException or IOException { InnerException: SocketException } or HttpRequestException { StatusCode: null or >= HttpStatusCode.InternalServerError or HttpStatusCode.TooManyRequests })
+            {
+                await Task.Delay(TimeSpan.FromSeconds(attempt), stop);
+            }
+        }
+    }
+
+    static async Task Copy(HttpResponseMessage response, FileStream file, long total, Action<long, long> progress, CancellationToken stop)
+    {
+        await using var source = await response.Content.ReadAsStreamAsync(stop);
+        file.Position = file.Length;
+        var buffer = new byte[1 << 17];
+        while (true)
+        {
+            using var patience = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            patience.CancelAfter(TimeSpan.FromSeconds(30));
+            var read = await source.ReadAsync(buffer, patience.Token);
+            if (read == 0) return;
+            await file.WriteAsync(buffer.AsMemory(0, read), stop);
+            progress(file.Length, total);
+        }
+    }
+
     /// <summary>Beantwortet /p?u=… des Players. Große Dateien kommen in Stücken, damit der Speicher klein bleibt.</summary>
-    public async Task Stream(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, MediaHeaders headers)
+    public async Task Stream(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string url, MediaHeaders headers)
     {
         var environment = core.Environment;
         try
         {
-            var url = Uri.UnescapeDataString(new Uri(e.Request.Uri).Query["?u=".Length..]);
             var range = e.Request.Headers.Contains("Range") ? e.Request.Headers.GetHeader("Range") : null;
             // Nur offene Bereiche ("bytes=0-") kommen vom Videoelement und werden gestückelt.
             if (range != null && range.EndsWith('-') && long.TryParse(range.AsSpan("bytes=".Length, range.Length - "bytes=-".Length), CultureInfo.InvariantCulture, out var from))

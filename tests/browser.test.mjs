@@ -40,10 +40,16 @@ async function bridged(options = {}) {
   });
   return { page, sent, push: data => page.evaluate(d => window.__receive(d), data) };
 }
-async function serveUi(page) {
+async function serveUi(page, files = new Map()) {
   await page.route(ORIGIN + '/**', route => {
     const url = new URL(route.request().url());
-    if (url.pathname === '/p') {
+    if (url.pathname === '/write') {
+      const id = url.searchParams.get('id'), at = Number(url.searchParams.get('at')), data = route.request().postDataBuffer();
+      const old = files.get(id) ?? Buffer.alloc(0), next = Buffer.alloc(Math.max(old.length, at + data.length));
+      old.copy(next); data.copy(next, at); files.set(id, next);
+      return route.fulfill({ status: 200 });
+    }
+    if (url.pathname === '/p' || url.pathname === '/load') {
       const original = new URL(url.searchParams.get('u'));
       if (original.pathname === '/moved.m3u8') return reply(route, 'master.m3u8', { 'X-Final-Url': 'https://cdn.example/clips/master.m3u8' });
       if (!original.pathname.startsWith('/clips/')) return route.fulfill({ status: 404 });
@@ -95,6 +101,47 @@ test('Erkennung: Rahmen, getarnte Manifeste, Blob, MP4, dynamische Elemente', as
   await page.click('a', { noWaitAfter: true });
   await wait(() => sent.some(m => m.neurave === 'intent' && m.d.url === 'https://ziel.example/x'), 'Linkklick');
   assert.deepEqual(problems.filter(p => !/Failed to load/.test(p)), []);
+  await page.close();
+});
+
+test('Oberfläche: Video speichern mit Qualitätswahl, Fortschritt und Hinweis', async () => {
+  const { page, sent, push } = await bridged({ colorScheme: 'dark' }), problems = errors(page), files = new Map();
+  await serveUi(page, files);
+  await page.goto(ORIGIN + '/index.html');
+  const last = cmd => sent.findLast(m => m.cmd === cmd);
+  await wait(() => last('hello'), 'Oberfläche bereit');
+  await push({ type: 'settings', adblock: true, engine: 'ready', theme: 'system' });
+  await push({ type: 'state', active: 'a', tabs: [{ id: 'a', url: 'https://filme.example/film', title: 'Mein Testfilm', icon: '', loading: false, blocked: 3 }], ads: true });
+  await push({ type: 'media', tab: 'a', report: { url: 'https://cdn.example/clips/master.m3u8', source: 'network', mime: '', body: readFileSync(join(clips, 'master.m3u8'), 'utf8') } });
+  await wait(() => page.evaluate(() => document.getElementById('count').textContent === '1 Video'), 'Video erkannt');
+  await page.click('#videos');
+  assert.deepEqual(await page.locator('.split option').allTextContents(), ['720p', '360p']);
+  await page.selectOption('.split select', '360');
+  await page.waitForTimeout(500);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/speichern.png` });
+  await page.click('.split .button');
+  await wait(() => last('save'), 'Speichern angefordert');
+  assert.deepEqual(last('save').video, { url: 'https://cdn.example/clips/master.m3u8', type: 'hls', title: 'Mein Testfilm', height: 360 });
+
+  // Ab hier spielt der Test das Programm: Auftrag annehmen, Netz und Datei stellen.
+  const item = { id: 'x1', name: 'Mein Testfilm.mp4', host: 'cdn.example', received: 0, total: 0, part: 0.42, video: true, error: '', state: 'running' };
+  await push({ type: 'downloads', items: [item] });
+  await push({ type: 'save', id: 'x1', url: 'https://cdn.example/clips/master.m3u8', kind: 'hls', height: 360 });
+  await wait(() => last('saved'), 'Video fertig');
+  assert.deepEqual([last('saved').id, last('saved').ok, last('saving').part], ['x1', true, 1]);
+  writeFileSync(join(clips, 'fertig.mp4'), files.get('x1'));
+  assert.match(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,nb_frames', '-of', 'csv=p=0', join(clips, 'fertig.mp4')]).toString(), /h264,200[\s\S]*aac/);
+
+  await push({ type: 'downloads', items: [{ ...item, state: 'done', received: 734003200, part: 1 }] });
+  await page.click('#over .button');
+  assert.deepEqual([last('download').id, last('download').action], ['x1', 'show']);
+  await page.click('#downloads');
+  await push({ type: 'downloads', items: [{ ...item, id: 'x2', name: 'Naturdokumentation Teil 2.mp4', received: 183500800, part: 0.42 }, { ...item, state: 'done', received: 734003200 }, { ...item, id: 'x3', name: 'Konzert.mp4', state: 'failed', error: 'encrypted' }] });
+  await page.waitForTimeout(500);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/downloadliste.png` });
+  assert.match(await page.textContent('#panel'), /42 %, 184 MB/);
+  assert.match(await page.textContent('#panel'), /verschlüsselt und lässt sich nicht speichern/);
+  assert.deepEqual(problems, []);
   await page.close();
 });
 

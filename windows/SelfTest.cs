@@ -119,11 +119,23 @@ internal static class SelfTest
         await check("Linkklick öffnet die Seite", async () => await Js("document.title") == "\"Leer\"" && tabs.Active!.Intent == site + "leer");
 
         var download = Path.Combine(form.DataFolder, "test.mp4");
-        form.DownloadTarget = download;
+        form.Saved!.Folder = form.DataFolder;
         await Js($"(()=>{{const a=document.createElement('a');a.href='{site}film.mp4';a.download='test.mp4';a.click()}})()");
         await check("Download gespeichert", () => Is(sent.Any(m => m["type"]?.GetValue<string>() == "downloads" && m["items"]!.AsArray().Any(d => d!["state"]!.GetValue<string>() == "done")) && File.Exists(download)));
 
         var from = tabs.Active!;
+        // Speichern wie über den Knopf in der Videoliste: einmal die Datei selbst, einmal aus einem Manifest zusammengesetzt.
+        Task Save(string name, string kind, string title) => Ui($$"""send('save', { tab: '{{from.Id}}', video: { url: '{{site + name}}', type: '{{kind}}', title: '{{title}}', height: 0 } })""");
+        bool Mp4(string name) => Path.Combine(form.DataFolder, name) is var path && File.Exists(path) && new FileInfo(path).Length > 6000 && Encoding.ASCII.GetString(File.ReadAllBytes(path), 4, 4) == "ftyp";
+        await Save("film.mp4", "file", "Datei: Test?");
+        await check("Video als Datei gespeichert", () => Is(Mp4("Datei Test.mp4")));
+        await Save("ganz.m3u8", "hls", "Stream");
+        await check("Video aus Manifest als MP4 gespeichert", () => Is(Mp4("Stream.mp4")));
+        await Save("geheim.m3u8", "hls", "Geheim");
+        await check("Verschlüsseltes Video abgelehnt", () => Is(sent.Any(m => m["type"]?.GetValue<string>() == "downloads" && m["items"]!.AsArray().Any(d => d!["error"]!.GetValue<string>() == "encrypted")) && !File.Exists(Path.Combine(form.DataFolder, "Geheim.mp4"))));
+        await Ui("togglePanel('downloads')");
+        await Picture("downloads");
+
         await tabs.Play(from, new() { ["url"] = site + "film.mp4", ["type"] = "file", ["title"] = "Test" });
         await check("Eigener Player spielt", async () => await Js("document.getElementById('video').currentTime > 0.3") == "true");
         await Picture("player");
@@ -186,6 +198,8 @@ internal static class SelfTest
                     "/leer" => ("text/html", "<!doctype html><title>Leer</title>"u8.ToArray()),
                     "/getarnt" => ("text/plain", Encoding.UTF8.GetBytes(Manifest)),
                     "/film.m3u8" => ("application/vnd.apple.mpegurl", Encoding.UTF8.GetBytes(Manifest)),
+                    "/ganz.m3u8" => ("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:1,\nfilm.mp4\n#EXT-X-ENDLIST\n"u8.ToArray()),
+                    "/geheim.m3u8" => ("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-KEY:METHOD=AES-128,URI=\"schluessel\"\n#EXTINF:1,\nfilm.mp4\n#EXT-X-ENDLIST\n"u8.ToArray()),
                     "/film.mp4" => ("video/mp4", film[(int)from..(int)(to + 1)]),
                     _ => ("", Array.Empty<byte>())
                 };

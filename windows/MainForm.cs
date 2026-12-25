@@ -13,9 +13,8 @@ internal sealed partial class MainForm : Form
     readonly Shell shell;
     readonly string data, icons;
     readonly string? firstUrl;
-    readonly List<(string id, CoreWebView2DownloadOperation op)> downloads = [];
-    readonly System.Windows.Forms.Timer downloadTimer = new() { Interval = 500 };
     Tabs? tabs;
+    Downloads? downloads;
     CoreWebView2Environment? environment;
     bool fullscreen, wasMaximized, helloSeen;
     Rectangle normalBounds;
@@ -25,8 +24,7 @@ internal sealed partial class MainForm : Form
     internal Store Data => store;
     internal DnsProxy Proxy => proxy;
     internal string DataFolder => data;
-    /// <summary>Für den Selbsttest: Download nicht im echten Download-Ordner ablegen.</summary>
-    internal string? DownloadTarget;
+    internal Downloads? Saved => downloads;
 
     public MainForm(string? url, string? folder = null)
     {
@@ -52,7 +50,6 @@ internal sealed partial class MainForm : Form
         Controls.Add(shell.View);
         shell.Message += OnMessage;
         shell.View.KeyDown += (_, e) => OnKey(e);
-        downloadTimer.Tick += (_, _) => PushDownloads();
         Resize += (_, _) => { FitEdge(); tabs?.Arrange(); tabs?.Changed(); };
         FitEdge();
     }
@@ -72,7 +69,8 @@ internal sealed partial class MainForm : Form
             tabs = new(this, shell, store, proxy, environment, icons);
             tabs.Fullscreen += SetFullscreen;
             tabs.Key += OnKey;
-            tabs.Downloading += OnDownload;
+            downloads = new(shell, tabs.Media, tabs.Notice);
+            tabs.Downloading += downloads.FromPage;
             if (store.Settings.RestoreSession) tabs.Restore(store.Session);
             if (firstUrl != null || tabs.All.Count == 0) await tabs.Open(firstUrl ?? store.Settings.HomeUrl);
             if (helloSeen) Hello();
@@ -176,7 +174,7 @@ internal sealed partial class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (e.CloseReason == CloseReason.UserClosing && downloads.Any(d => d.op.State == CoreWebView2DownloadState.InProgress) &&
+        if (e.CloseReason == CloseReason.UserClosing && downloads?.Active == true &&
             MessageBox.Show(this, "Ein Download läuft noch. Beim Schließen wird er abgebrochen.", Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.Cancel) e.Cancel = true;
         base.OnFormClosing(e);
         if (e.Cancel) return;
@@ -185,6 +183,7 @@ internal sealed partial class MainForm : Form
         store.Session.Maximized = fullscreen ? wasMaximized : WindowState == FormWindowState.Maximized;
         store.SetSession(store.Session);
         store.Dispose();
+        downloads?.CancelAll();
         tabs?.Dispose();
         shell.View.Dispose();
         proxy.Dispose();
@@ -290,12 +289,19 @@ internal sealed partial class MainForm : Form
                 break;
             case "setting": Setting(Text("name"), m["value"]); break;
             case "clear": _ = ClearData(); break;
-            case "download": Download(Text("id"), Text("action")); break;
+            case "save":
+                if (tab == null || m["video"] is not JsonObject found || !Sites.IsWeb(found["url"]?.GetValue<string>() ?? "")) break;
+                var address = found["url"]!.GetValue<string>();
+                downloads!.SaveVideo(address, found["type"]?.GetValue<string>() ?? "", found["title"]?.GetValue<string>() ?? "", (int)(found["height"]?.GetValue<double>() ?? 0), tabs.HeadersFor(tab, address));
+                break;
+            case "saving": downloads!.Progress(Text("id"), Number("part")); break;
+            case "saved": downloads!.Saved(Text("id"), m["ok"]?.GetValue<bool>() == true ? "" : Text("error")); break;
+            case "download": downloads!.Act(Text("id"), Text("action")); break;
             case "engine.status": PushSettings(); break;
         }
     }
 
-    void Hello() { PushSettings(); tabs!.PushState(); PushHome(); PushDownloads(); }
+    void Hello() { PushSettings(); tabs!.PushState(); PushHome(); downloads!.Interrupted(); downloads.Push(); }
 
     void PushHome() => shell.Send(new()
     {
@@ -353,51 +359,5 @@ internal sealed partial class MainForm : Form
     {
         await shell.View.CoreWebView2.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.Cookies | CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.LocalStorage | CoreWebView2BrowsingDataKinds.CacheStorage | CoreWebView2BrowsingDataKinds.ServiceWorkers);
         tabs?.Notice("Cookies und Zwischenspeicher sind gelöscht.");
-    }
-
-    // ---------- Downloads ----------
-    void OnDownload(CoreWebView2DownloadStartingEventArgs e)
-    {
-        e.Handled = true;
-        if (DownloadTarget != null) e.ResultFilePath = DownloadTarget;
-        var path = e.ResultFilePath;
-        for (var n = 1; File.Exists(path) || downloads.Any(d => d.op.State == CoreWebView2DownloadState.InProgress && d.op.ResultFilePath == path); n++)
-            path = Path.Combine(Path.GetDirectoryName(e.ResultFilePath)!, $"{Path.GetFileNameWithoutExtension(e.ResultFilePath)} ({n}){Path.GetExtension(e.ResultFilePath)}");
-        e.ResultFilePath = path;
-        var op = e.DownloadOperation;
-        downloads.Insert(0, (Guid.NewGuid().ToString("N")[..8], op));
-        op.StateChanged += (_, _) => PushDownloads();
-        downloadTimer.Start();
-        PushDownloads();
-        tabs?.Notice("Download gestartet: " + Path.GetFileName(path));
-    }
-
-    void PushDownloads()
-    {
-        if (downloads.All(d => d.op.State != CoreWebView2DownloadState.InProgress)) downloadTimer.Stop();
-        shell.Send(new()
-        {
-            ["type"] = "downloads",
-            ["items"] = new JsonArray([.. downloads.Select(d => new JsonObject
-            {
-                ["id"] = d.id, ["name"] = Path.GetFileName(d.op.ResultFilePath), ["host"] = Sites.Host(d.op.Uri), ["received"] = d.op.BytesReceived, ["total"] = d.op.TotalBytesToReceive is { } t ? (double)t : 0,
-                ["state"] = d.op.State switch { CoreWebView2DownloadState.InProgress => "running", CoreWebView2DownloadState.Completed => "done", _ => d.op.CanResume ? "paused" : "failed" }
-            })])
-        });
-    }
-
-    void Download(string id, string action)
-    {
-        var op = downloads.Find(d => d.id == id).op;
-        if (op == null) return;
-        switch (action)
-        {
-            case "pause": op.Pause(); break;
-            case "resume": op.Resume(); downloadTimer.Start(); break;
-            case "cancel": op.Cancel(); break;
-            case "remove": downloads.RemoveAll(d => d.id == id); break;
-            case "show": if (File.Exists(op.ResultFilePath)) Process.Start("explorer.exe", $"/select,\"{op.ResultFilePath}\""); else tabs?.Notice("Die Datei liegt nicht mehr dort."); break;
-        }
-        PushDownloads();
     }
 }

@@ -6,6 +6,7 @@ import { load } from './blocklist.mjs';
 const out = 'windows/ui/vendor';
 await mkdir(out, { recursive: true });
 await build({ entryPoints: ['engine/worker.js'], bundle: true, minify: true, format: 'iife', target: 'chrome120', outfile: out + '/adblock.worker.js' });
+await build({ entryPoints: ['engine/save.worker.js'], bundle: true, minify: true, format: 'iife', target: 'chrome120', outfile: out + '/save.worker.js' });
 await cp('shared/detect.js', out + '/detect.js');
 await cp('shared/media.js', out + '/media.js');
 await cp('node_modules/hls.js/dist/hls.min.js', out + '/hls.min.js');
