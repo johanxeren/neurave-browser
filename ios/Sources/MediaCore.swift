@@ -15,7 +15,7 @@ final class MediaCore {
         }
         context.setObject(resolve, forKeyedSubscript: "__resolve" as NSString)
         context.evaluateScript("globalThis.URL = class { constructor(url, base) { this.href = __resolve(String(url), String(base ?? '')); if (!this.href) throw new TypeError('URL'); } };")
-        context.evaluateScript(Self.resource("media.js"))
+        context.evaluateScript(MediaCore.resource("media.js"))
         encode = context.evaluateScript("(collector => JSON.stringify(collector.list()))")
     }
 

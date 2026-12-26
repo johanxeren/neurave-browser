@@ -1,12 +1,20 @@
 import Foundation
 import WebKit
 
-/// Lädt Manifeste mit denselben Kopfzeilen und Cookies, die auch die Seite verwendet.
+/// Lädt Manifeste und Videodaten mit denselben Kopfzeilen und Cookies, die auch die Seite verwendet.
 @MainActor
 enum MediaFetcher {
     static let session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 12
+        return URLSession(configuration: c)
+    }()
+
+    /// Für Downloads: wartet bei fehlendem Netz, statt sofort aufzugeben. Teilt sich die Cookies mit der anderen Sitzung.
+    static let transfers: URLSession = {
+        let c = session.configuration
+        c.timeoutIntervalForRequest = 30
+        c.waitsForConnectivity = true
         return URLSession(configuration: c)
     }()
 
@@ -29,8 +37,8 @@ enum MediaFetcher {
         return request
     }
 
-    static func load(_ url: URL, headers: [String: String], agent: String) async -> (Data, HTTPURLResponse)? {
-        guard let (data, response) = try? await session.data(for: request(url, headers: headers, agent: agent)), let http = response as? HTTPURLResponse else { return nil }
+    static func load(_ url: URL, headers: [String: String], agent: String, with other: URLSession? = nil) async -> (Data, HTTPURLResponse)? {
+        guard let (data, response) = try? await (other ?? session).data(for: request(url, headers: headers, agent: agent)), let http = response as? HTTPURLResponse else { return nil }
         return (data, http)
     }
 

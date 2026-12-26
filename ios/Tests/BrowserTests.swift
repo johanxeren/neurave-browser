@@ -146,6 +146,15 @@ final class BrowserTests: XCTestCase {
         let stream = try XCTUnwrap(tab.videos.first { $0.url.hasSuffix("/master.m3u8") })
         for video in [stream, Video(url: "http://127.0.0.1:\(server.port)/film.mp4", type: "file", size: 0, drm: false, frame: "http://127.0.0.1:\(server.port)/rahmen", info: nil)] {
             browser.downloads.save(video, title: "Mein: Film?", height: 180, agent: await tab.agent())
+            // Anhalten und Fortsetzen darf der fertigen Datei nicht schaden.
+            let started = try XCTUnwrap(browser.downloads.items.first)
+            try await Task.sleep(for: .milliseconds(150))
+            browser.downloads.pause(started)
+            if started.state == .paused {
+                try await Task.sleep(for: .milliseconds(300))
+                XCTAssertEqual(started.state, .paused)
+                browser.downloads.resume(started)
+            }
             try await wait("Video gespeichert \(video.type)", seconds: 25) { self.browser.downloads.items.first?.state != .running }
             let item = try XCTUnwrap(browser.downloads.items.first)
             XCTAssertNil(item.failure)

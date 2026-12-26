@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import WebKit
 
 /// Lädt die mitgelieferten Filter in WebKit. Das Übersetzen dauert nur beim ersten Start einer neuen Version.

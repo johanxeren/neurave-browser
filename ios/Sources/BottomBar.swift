@@ -58,7 +58,7 @@ struct BottomBar: View {
                         .contentTransition(.opacity)
                 }
                 .offset(x: drag * 0.6)
-                .opacity(1 - min(abs(drag) / 160, 0.6))
+                .opacity(1 - min(Double(abs(drag)) / 160, 0.6))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.leading, tab?.url == nil ? 0 : Size.touch)
             }
@@ -157,7 +157,7 @@ struct ProgressLine: View {
         ZStack(alignment: .leading) {
             Rectangle().fill(Color.line).frame(height: 1 / 3)
             Rectangle().fill(Color.brand).frame(height: 2)
-                .scaleEffect(x: loading ? max(0.05, tab?.progress ?? 0) : 1, anchor: .leading)
+                .scaleEffect(x: loading ? CGFloat(max(0.05, tab?.progress ?? 0)) : 1, anchor: .leading)
                 .opacity(loading ? 1 : 0)
                 .animation(.easeOut(duration: 0.3), value: tab?.progress)
                 .animation(.easeOut(duration: 0.35), value: loading)

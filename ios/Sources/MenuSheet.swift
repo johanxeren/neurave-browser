@@ -157,23 +157,59 @@ struct DownloadsView: View {
         Page(title: "Downloads") {
             if browser.downloads.items.isEmpty { Text("Geladene Dateien liegen in der App „Dateien“ im Ordner Neurave.").foregroundStyle(Color.muted).plainRow() }
             ForEach(browser.downloads.items) { item in
-                HStack(spacing: Space.m) {
-                    Image(systemName: item.state == .done ? "doc" : item.state == .failed ? "exclamationmark.triangle" : "arrow.down").foregroundStyle(Color.brand).contentTransition(.symbolEffect(.replace)).frame(width: 32)
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(item.name).lineLimit(1)
-                        switch item.state {
-                        case .running: ProgressView(value: item.progress).tint(.brand)
-                        case .done: Text("Fertig").font(.footnote).foregroundStyle(Color.muted)
-                        case .failed: Text(item.failure ?? "Fehlgeschlagen").font(.footnote).foregroundStyle(Color.muted)
-                        }
-                    }
-                    if item.state == .done, let file = item.file { ShareLink(item: file) { Image(systemName: "square.and.arrow.up").frame(width: Size.touch, height: Size.touch) }.accessibilityLabel("\(item.name) teilen") }
-                }
-                .frame(minHeight: Size.touch)
-                .plainRow()
+                DownloadRow(item: item).plainRow()
             }
             .onDelete { for item in $0.map({ browser.downloads.items[$0] }) { browser.downloads.remove(item) } }
         }
+    }
+}
+
+private struct DownloadRow: View {
+    var item: Downloads.Item
+    @Environment(Browser.self) private var browser
+
+    private var symbol: String {
+        switch item.state {
+        case .running: "arrow.down"
+        case .paused: "pause"
+        case .done: "doc"
+        case .failed: "exclamationmark.triangle"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: symbol).foregroundStyle(Color.brand).contentTransition(.symbolEffect(.replace)).frame(width: 32)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(item.name).lineLimit(1)
+                switch item.state {
+                case .running: ProgressView(value: item.progress).tint(.brand)
+                case .paused: Text("Angehalten bei \(Int(item.progress * 100)) %").font(.footnote).foregroundStyle(Color.muted)
+                case .done: Text("Fertig").font(.footnote).foregroundStyle(Color.muted)
+                case .failed: Text(item.failure ?? "Fehlgeschlagen").font(.footnote).foregroundStyle(Color.muted)
+                }
+            }
+            if item.state == .running {
+                RowButton(symbol: "pause.fill", label: "\(item.name) anhalten") { browser.downloads.pause(item) }
+            } else if item.canResume {
+                RowButton(symbol: item.state == .paused ? "play.fill" : "arrow.clockwise", label: "\(item.name) fortsetzen") { browser.downloads.resume(item) }
+            } else if item.state == .done, let file = item.file {
+                ShareLink(item: file) { Image(systemName: "square.and.arrow.up").frame(width: Size.touch, height: Size.touch) }.accessibilityLabel("\(item.name) teilen")
+            }
+        }
+        .frame(minHeight: Size.touch)
+        .animation(.smoothMove, value: item.state)
+    }
+}
+
+private struct RowButton: View {
+    var symbol: String
+    var label: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) { Image(systemName: symbol).foregroundStyle(Color.ink).contentTransition(.symbolEffect(.replace)).frame(width: Size.touch, height: Size.touch) }
+            .buttonStyle(Press())
+            .accessibilityLabel(label)
     }
 }
 

@@ -87,7 +87,7 @@ struct TabCard: View {
             }
         }
         .offset(x: offset)
-        .opacity(1 - min(abs(offset) / 220, 0.7))
+        .opacity(1 - min(Double(abs(offset)) / 220, 0.7))
         // Zur Seite wischen schließt den Tab. Senkrechtes Wischen gehört der Liste.
         .simultaneousGesture(DragGesture(minimumDistance: 24)
             .updating($offset) { value, offset, _ in if isSideways(value) || offset != 0 { offset = value.translation.width } }

@@ -39,7 +39,10 @@ struct NeuraveApp: App {
                 .environment(Self.interface)
                 .onOpenURL { if Sites.isWeb($0) { Self.browser.open($0) } }
         }
-        .onChange(of: phase) { if phase != .active { Self.browser.saveNow() } }
+        .onChange(of: phase) {
+            if phase != .active { Self.browser.saveNow() }
+            if phase == .background { Self.browser.downloads.enterBackground() } else { Self.browser.downloads.endBackground() }
+        }
     }
 }
 

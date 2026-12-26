@@ -1,4 +1,3 @@
-import Combine
 import UIKit
 import WebKit
 
@@ -17,6 +16,27 @@ enum SaveFailure: String, Error {
     }
 }
 
+/// Schon geladene Teile eines Videos. Nach einer Pause oder einem Abbruch kommen sie von hier statt aus dem Netz.
+@MainActor
+final class PartStore {
+    typealias Answer = (status: Int, headers: [String: String], data: Data)
+    private let folder: URL
+    private var parts: [String: (file: URL, status: Int, headers: [String: String])] = [:]
+
+    init(folder: URL) { self.folder = folder }
+
+    func find(_ key: String) async -> Answer? {
+        guard let part = parts[key], let data = await Task.detached(operation: { try? Data(contentsOf: part.file) }).value else { return nil }
+        return (part.status, part.headers, data)
+    }
+
+    func keep(_ answer: Answer, for key: String) async {
+        let file = folder.appending(path: UUID().uuidString), data = answer.data
+        guard await Task.detached(operation: { (try? data.write(to: file)) != nil }).value else { return }
+        parts[key] = (file, answer.status, answer.headers)
+    }
+}
+
 /// Setzt ein HLS- oder DASH-Video zu einer MP4-Datei zusammen, mit demselben Code wie auf dem PC (engine/save.js).
 /// Der Code läuft in einer eigenen, unsichtbaren Webansicht. Er erreicht nur diese beiden Wege: Segment laden, Stück schreiben.
 @MainActor
@@ -25,16 +45,19 @@ final class VideoSaver: NSObject {
     private let height: Int
     private let agent: String
     private let file: FileHandle
+    private let store: PartStore
     private let progress: (Double) -> Void
     private var web: WKWebView?
     private var ready: CheckedContinuation<Void, Never>?
+    private var ended: CheckedContinuation<String, Never>?
     private var running: [ObjectIdentifier: Task<Void, Never>] = [:]
 
-    init(video: Video, height: Int?, agent: String, file: FileHandle, progress: @escaping (Double) -> Void) {
+    init(video: Video, height: Int?, agent: String, file: FileHandle, store: PartStore, progress: @escaping (Double) -> Void) {
         self.video = video
         self.height = height ?? 0
         self.agent = agent
         self.file = file
+        self.store = store
         self.progress = progress
     }
 
@@ -52,39 +75,56 @@ final class VideoSaver: NSObject {
         web.accessibilityElementsHidden = true
         // Ohne Fenster würde iOS die Ansicht drosseln.
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)?.addSubview(web)
-        await withCheckedContinuation { done in
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             ready = done
             web.load(URLRequest(url: URL(string: "neurave://app/index.html")!))
         }
-        let result = try await withTaskCancellationHandler {
-            try await web.callAsyncJavaScript("return await start(url, type, height)", arguments: ["url": video.url, "type": video.type, "height": height], contentWorld: .page) as? String
+        // Nach einem Abbruch antwortet die Webansicht nicht mehr. Deshalb beendet close() das Warten selbst.
+        let result = await withTaskCancellationHandler {
+            await withCheckedContinuation { (done: CheckedContinuation<String, Never>) in
+                ended = done
+                web.callAsyncJavaScript("return await start(url, type, height)", arguments: ["url": video.url, "type": video.type, "height": height], in: nil, in: .page) { [weak self] answer in
+                    self?.end((try? answer.get()) as? String ?? "format")
+                }
+            }
         } onCancel: {
             Task { @MainActor in self.close() }
         }
         try Task.checkCancellation()
-        if result != "" { throw SaveFailure(rawValue: result ?? "") ?? .format }
+        if !result.isEmpty { throw SaveFailure(rawValue: result) ?? .format }
+    }
+
+    private func end(_ result: String) {
+        ended?.resume(returning: result)
+        ended = nil
     }
 
     private func close() {
         running.values.forEach { $0.cancel() }
         running = [:]
-        web?.stopLoading()
         web?.configuration.userContentController.removeAllScriptMessageHandlers()
+        // Die leere Seite beendet auch das noch laufende Skript.
+        web?.loadHTMLString("", baseURL: nil)
         web?.removeFromSuperview()
         web = nil
+        end("network")
         ready?.resume()
         ready = nil
     }
 
-    fileprivate func receive(_ body: Any) -> Bool {
+    fileprivate func receive(_ body: Any) async -> Bool {
         guard let message = body as? [String: Any] else { return false }
         if let part = message["part"] as? Double { progress(part); return true }
-        guard let at = message["at"] as? UInt64, let text = message["data"] as? String, let data = Data(base64Encoded: text) else { return false }
-        do {
-            try file.seek(toOffset: at)
-            try file.write(contentsOf: data)
-            return true
-        } catch { return false }
+        guard let at = message["at"] as? UInt64, let text = message["data"] as? String else { return false }
+        // Umwandeln und Schreiben dauern bei großen Stücken mehrere Bilder lang, also nicht auf dem Hauptthread.
+        return await Task.detached { [file] in
+            guard let data = Data(base64Encoded: text) else { return false }
+            do {
+                try file.seek(toOffset: at)
+                try file.write(contentsOf: data)
+                return true
+            } catch { return false }
+        }.value
     }
 }
 
@@ -93,6 +133,9 @@ extension VideoSaver: WKNavigationDelegate {
         ready?.resume()
         ready = nil
     }
+
+    /// iOS hat die unsichtbare Seite bei Speichermangel beendet.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { close() }
 }
 
 extension VideoSaver: WKURLSchemeHandler {
@@ -111,7 +154,7 @@ extension VideoSaver: WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) { running.removeValue(forKey: ObjectIdentifier(task))?.cancel() }
 
-    private func answer(_ request: URLRequest) async -> (Int, [String: String], Data) {
+    private func answer(_ request: URLRequest) async -> PartStore.Answer {
         switch request.url?.path() {
         case "/index.html":
             return (200, ["Content-Type": "text/html; charset=utf-8"], Data("<!doctype html><script src=\"/save.js\"></script>".utf8))
@@ -120,11 +163,14 @@ extension VideoSaver: WKURLSchemeHandler {
         case "/load":
             guard let url = request.url, let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "u" })?.value,
                   let target = URL(string: text), Sites.isWeb(target) else { return (400, [:], Data()) }
+            let range = request.value(forHTTPHeaderField: "Range"), key = (range ?? "") + " " + text
+            if let known = await store.find(key) { return known }
             var headers = MediaFetcher.headers(frame: video.frame, media: target)
-            if let range = request.value(forHTTPHeaderField: "Range") { headers["Range"] = range }
-            guard let (data, response) = await MediaFetcher.load(target, headers: headers, agent: agent) else { return (502, [:], Data()) }
+            headers["Range"] = range
+            guard let (data, response) = await MediaFetcher.load(target, headers: headers, agent: agent, with: MediaFetcher.transfers) else { return (502, [:], Data()) }
             var out = ["Content-Type": "application/octet-stream", "X-Final-Url": response.url?.absoluteString ?? text]
             if let range = response.value(forHTTPHeaderField: "Content-Range") { out["Content-Range"] = range }
+            if 200..<300 ~= response.statusCode { await store.keep((response.statusCode, out, data), for: key) }
             return (response.statusCode, out, data)
         default: return (404, [:], Data())
         }
@@ -135,16 +181,5 @@ extension VideoSaver: WKURLSchemeHandler {
 private final class WriteRelay: NSObject, WKScriptMessageHandlerWithReply {
     weak var saver: VideoSaver?
     init(saver: VideoSaver) { self.saver = saver }
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) { (saver?.receive(message.body) ?? false, nil) }
-}
-
-/// Meldet den Fortschritt einer einzelnen Videodatei.
-final class DownloadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    private let report: @MainActor (Double) -> Void
-    private var watcher: AnyCancellable?
-    init(report: @escaping @MainActor (Double) -> Void) { self.report = report }
-    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
-        let report = report
-        watcher = task.progress.publisher(for: \.fractionCompleted).receive(on: DispatchQueue.main).sink { part in MainActor.assumeIsolated { report(part) } }
-    }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) { (await saver?.receive(message.body) ?? false, nil) }
 }
