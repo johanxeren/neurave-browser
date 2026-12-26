@@ -19,32 +19,58 @@ internal static class SelfTest
         using var server = new Server();
         var results = new JsonObject();
         var failed = 0;
-        using (var form = new MainForm(null, folder))
+        async Task Check(string name, Func<Task<bool>> test)
         {
+            var ok = false;
+            string? error = null;
+            try { for (var i = 0; i < 80 && !(ok = await test()); i++) await Task.Delay(100); }
+            catch (Exception e) { error = e.Message; }
+            results[name] = ok ? "ok" : "FEHLER" + (error == null ? "" : ": " + error);
+            if (!ok) failed++;
+        }
+        MainForm Start()
+        {
+            var form = new MainForm(null, folder);
             form.Data.Settings.AllowLocal = true;
             form.Data.Settings.SecureDns = false;
             form.Data.Settings.StartPage = "own";
+            form.Proxy.Map("selbsttest.example");
+            form.Proxy.Map("rahmen.test");
+            return form;
+        }
+        var late = Path.Combine(folder, "Neustart.mp4");
+        using (var form = Start())
+        {
             var trace = new JsonArray();
             var pictures = Path.GetDirectoryName(Path.GetFullPath(report))!;
             var sent = new List<JsonObject>();
             form.Ui.Sent += m => sent.Add((JsonObject)m.DeepClone());
             form.Shown += async (_, _) =>
             {
-                try { await Steps(form, server.Port, sent, trace, pictures, Check); }
+                try
+                {
+                    await Steps(form, server.Port, sent, trace, pictures, Check);
+                    form.Data.Settings.AllowLocal = true;
+                    form.Saved!.SaveVideo($"http://selbsttest.example:{server.Port}/langsam.mp4", "file", "Neustart", 0, "", "", new("", "", ""), false);
+                    await Check("Download läuft beim Schließen", () => Task.FromResult(File.Exists(late + ".teil") && new FileInfo(late + ".teil").Length > 0 && !File.Exists(late)));
+                }
                 catch (Exception e) { results["Abbruch"] = e.ToString(); failed++; }
-                form.Close();
+                // Close() würde wegen des laufenden Downloads nachfragen.
+                Application.Exit();
             };
-            async Task Check(string name, Func<Task<bool>> test)
-            {
-                var ok = false;
-                string? error = null;
-                try { for (var i = 0; i < 80 && !(ok = await test()); i++) await Task.Delay(100); }
-                catch (Exception e) { error = e.Message; }
-                results[name] = ok ? "ok" : "FEHLER" + (error == null ? "" : ": " + error);
-                if (!ok) failed++;
-            }
             Application.Run(form);
             if (failed > 0) results["Ablauf"] = trace;
+        }
+        // Der alte WebView2-Prozess muss beendet sein, bevor dasselbe Profil wieder öffnet.
+        Thread.Sleep(4000);
+        using (var form = Start())
+        {
+            form.Shown += async (_, _) =>
+            {
+                await Check("Download geht nach dem Neustart weiter", () => Task.FromResult(File.Exists(late) && File.ReadAllBytes(late).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(folder, "Datei Test.mp4")))));
+                Application.Exit();
+            };
+            Application.Run(form);
         }
         results["Fehler"] = failed;
         File.WriteAllText(report, results.ToJsonString(new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
@@ -67,8 +93,6 @@ internal static class SelfTest
     {
         // Echte Domainnamen, weil allgemeine Ausblendregeln für reine IP-Adressen nicht gelten.
         string site = $"http://selbsttest.example:{port}/", other = $"http://rahmen.test:{port}/";
-        form.Proxy.Map("selbsttest.example");
-        form.Proxy.Map("rahmen.test");
         Task<bool> Is(bool value) => Task.FromResult(value);
         bool Media(string part, bool body = false) => sent.Any(m => m["type"]?.GetValue<string>() == "media" && m["report"]!["url"]!.GetValue<string>().Contains(part) && (!body || m["report"]!["body"]!.GetValue<string>().StartsWith("#EXTM3U")));
 
@@ -183,6 +207,12 @@ internal static class SelfTest
         tabs.Close(tabs.Active!);
         await check("Tab geschlossen", () => Is(tabs.All.Count == count));
 
+        // Neuer Tab: Die Adressleiste nimmt Eingaben an, ist aber leer und nicht markiert.
+        await form.NewTab(site + "leer");
+        await check("Neuer Tab: Adressleiste leer und nicht markiert", async () => await Ui("document.activeElement===input&&input.value===''&&getComputedStyle($('address')).boxShadow.includes('0px 0px 0px 1.5px')===false") == "true");
+        await Picture("neuer-tab");
+        tabs.Close(tabs.Active!);
+
         // Neuer Tab: sofort tippen, während die Seite lädt und ihr eigenes Suchfeld ansteuert.
         await Task.WhenAll(form.NewTab(site + "fokus"), Type());
         async Task Type()
@@ -201,6 +231,18 @@ internal static class SelfTest
 
         await tabs.Open(site + "leer");
         await check("Zweiter Tab lädt", async () => await Js("document.title") == "\"Leer\"");
+
+        // In einem schmalen Fenster füllt die Seitenleiste alles. Danach muss die Seite wieder ihre volle Breite haben.
+        var size = form.Size;
+        form.Size = new(form.LogicalToDeviceUnits(560), size.Height);
+        await Task.Delay(500);
+        await Ui("togglePanel('settings')");
+        await Task.Delay(700);
+        await Picture("schmal");
+        await Ui("togglePanel('settings')");
+        await check("Schmales Fenster: Seite füllt nach dem Schließen der Leiste die Breite", async () => await Js("innerWidth>0&&Math.abs(innerWidth*devicePixelRatio-" + form.ClientSize.Width + ")<4") == "true");
+        form.Size = size;
+        await Task.Delay(500);
 
         // Zoom gilt je Seite und übersteht ein Neuladen.
         tabs.ZoomBy(tabs.Active!, 1);
