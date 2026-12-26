@@ -188,3 +188,12 @@ body.private { --strip: color-mix(in srgb, var(--accent) 26%, #0f1013); --surfac
 @keyframes news { from { transform: scale(0); } }
 .update .button { flex: none; }
 .update .meter { display: block; }
+
+/* Speichern und Downloads: Auswahl neben dem Knopf, Fuß mit Zielordner. */
+.split { max-width: 100%; }
+.split select { min-width: 0; max-width: 132px; }
+.split .button + select + select { border-left: 1px solid var(--line); }
+.split select:not(:last-child) { border-radius: 0; }
+.split.track select { max-width: 220px; border-left: 0; border-radius: var(--r-m); padding: 0 var(--s-8); }
+.foot > p { margin: var(--s-12) 0 0; font-size: var(--t-caption); }
+#panel[data-name=downloads] .row .iconbutton { opacity: 1; }

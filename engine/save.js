@@ -1,9 +1,15 @@
-// Speichert HLS- und DASH-Videos als eine MP4-Datei. Bild und Ton werden nur umgepackt (Mediabunny, MPL-2.0), nicht neu berechnet.
+// Speichert HLS- und DASH-Videos und wandelt schon geladene Dateien um. Bild und Ton werden nur umgepackt (Mediabunny, MPL-2.0).
+// Neu berechnet wird allein der Ton, und nur für MP3 und WAV oder wenn er nicht in M4A passt.
 // Verschlüsselte Videos werden abgelehnt. Netz und Datei kommen von außen, damit Windows, iOS und die Tests denselben Code nutzen.
-import { BufferSource, Conversion, CustomPathedSource, CustomSource, HLS_FORMATS, Input, Mp4OutputFormat, Output, StreamTarget } from 'mediabunny';
+import { ALL_FORMATS, BufferSource, Conversion, CustomPathedSource, CustomSource, HLS_FORMATS, Input, MkvOutputFormat, Mp3OutputFormat, Mp4OutputFormat, Output, StreamTarget, WavOutputFormat } from 'mediabunny';
 
 const ROOT = 'https://plan.invalid/';
-const AHEAD = 6;
+const AHEAD = 6, BLOCK = 2 << 20;
+/** Alle Zielformate. sound: nur der Ton. */
+const FORMATS = {
+  mp4: { make: () => new Mp4OutputFormat({ fastStart: false }) }, mkv: { make: () => new MkvOutputFormat() },
+  m4a: { make: () => new Mp4OutputFormat({ fastStart: false }), sound: true }, mp3: { make: () => new Mp3OutputFormat(), sound: true, bitrate: 192e3 }, wav: { make: () => new WavOutputFormat(), sound: true }
+};
 
 export class SaveError extends Error { constructor(code, detail = '') { super(detail || code); this.code = code; } }
 
@@ -21,7 +27,7 @@ function choose(variants, height) {
   const rank = v => [v.height, /avc|^$/.test(v.codecs) ? 1 : 0, v.bandwidth];
   return (fitting.length ? fitting : variants).sort((a, b) => { const x = rank(a), y = rank(b); return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; })[0];
 }
-function readMaster(text, base, height) {
+function readMaster(text, base, height, audioName) {
   const lines = text.split(/\r?\n/).map(line => line.trim()), variants = [], audio = [];
   lines.forEach((line, i) => {
     if (line.startsWith('#EXT-X-STREAM-INF:')) {
@@ -30,12 +36,12 @@ function readMaster(text, base, height) {
       if (uri) variants.push({ url: absolute(uri, base), width: width || 0, height: height || 0, bandwidth: Number(a.BANDWIDTH) || 0, codecs: a.CODECS || '', group: a.AUDIO });
     } else if (line.startsWith('#EXT-X-MEDIA:')) {
       const a = attributes(line.slice(13));
-      if (a.TYPE === 'AUDIO') audio.push({ group: a['GROUP-ID'], url: a.URI && absolute(a.URI, base), main: a.DEFAULT === 'YES' });
+      if (a.TYPE === 'AUDIO') audio.push({ group: a['GROUP-ID'], name: a.NAME || a.LANGUAGE || '', url: a.URI && absolute(a.URI, base), main: a.DEFAULT === 'YES' });
     }
   });
   const video = choose(variants, height);
   const group = audio.filter(track => track.group === video?.group);
-  return { video, audio: (group.find(track => track.main) || group[0])?.url };
+  return { video, audio: (audioName && group.find(track => track.name === audioName) || group.find(track => track.main) || group[0])?.url };
 }
 function readMedia(text, base) {
   if (!/^\uFEFF?\s*#EXTM3U/.test(text)) throw new SaveError('format', 'Keine Wiedergabeliste');
@@ -61,11 +67,13 @@ function readMedia(text, base) {
   if (!segments.length) throw new SaveError('format', 'Leere Wiedergabeliste');
   return segments;
 }
-async function planHls(text, base, height, list) {
+async function planHls(text, base, height, list, audioName, sound) {
   if (!/#EXT-X-STREAM-INF:/.test(text)) return { video: readMedia(text, base) };
-  const { video, audio } = readMaster(text, base, height);
+  // Für den Ton allein genügt eine kleine Fassung, falls er nicht ohnehin getrennt vorliegt.
+  const { video, audio } = readMaster(text, base, sound ? 480 : height, audioName);
   if (!video) throw new SaveError('format', 'Keine Fassung gefunden');
   const read = async url => { const answer = await list(url); return readMedia(answer.text, answer.url); };
+  if (sound && audio) return { video: await read(audio) };
   const [first, second] = await Promise.all([read(video.url), audio && audio !== video.url ? read(audio) : undefined]);
   return { ...video, video: first, audio: second };
 }
@@ -127,7 +135,7 @@ function readRepresentation(chain, base, length) {
   const map = a.initialization && { url: fill(a.initialization, 0, 0) };
   return times.map(([time, d], i) => ({ url: fill(a.media, first + i, time), map, duration: d / scale, jump: false }));
 }
-function planDash(text, base, height) {
+function planDash(text, base, height, audioName, sound) {
   const mpd = one(readXml(text), 'MPD');
   if (!mpd) throw new SaveError('format', 'Kein Manifest');
   if (mpd.attributes.type === 'dynamic') throw new SaveError('live');
@@ -140,10 +148,11 @@ function planDash(text, base, height) {
     for (const kind of ['video', 'audio']) {
       const found = all(period, 'AdaptationSet').flatMap(set => all(set, 'Representation').map(r => {
         const a = { ...set.attributes, ...r.attributes };
-        return { kind: (a.contentType || a.mimeType || '').split('/')[0], chain: [mpd, period, set, r], width: Number(a.width) || 0, height: Number(a.height) || 0, bandwidth: Number(a.bandwidth) || 0, codecs: a.codecs || '' };
+        return { kind: (a.contentType || a.mimeType || '').split('/')[0], chain: [mpd, period, set, r], width: Number(a.width) || 0, height: Number(a.height) || 0, bandwidth: Number(a.bandwidth) || 0, codecs: a.codecs || '', language: a.lang || '' };
       })).filter(r => r.kind === kind);
       if (!found.length) continue;
-      const best = kind === 'video' ? choose(found, height) : found.sort((a, b) => (/mp4a/.test(b.codecs) ? 1 : 0) - (/mp4a/.test(a.codecs) ? 1 : 0) || b.bandwidth - a.bandwidth)[0];
+      const spoken = kind === 'audio' && audioName ? found.filter(r => r.language === audioName) : [];
+      const best = kind === 'video' ? choose(found, sound ? 480 : height) : (spoken.length ? spoken : found).sort((a, b) => (/mp4a/.test(b.codecs) ? 1 : 0) - (/mp4a/.test(a.codecs) ? 1 : 0) || b.bandwidth - a.bandwidth)[0];
       const segments = readRepresentation(best.chain, base, length);
       if (plan[kind].length) segments[0].jump = true;
       plan[kind].push(...segments);
@@ -152,7 +161,7 @@ function planDash(text, base, height) {
     }
   });
   if (!plan.audio.length) delete plan.audio;
-  if (!plan.video.length) { plan.video = plan.audio; delete plan.audio; }
+  if (!plan.video.length || sound && plan.audio) { plan.video = plan.audio; delete plan.audio; }
   if (!plan.video?.length) throw new SaveError('format', 'Keine Spuren');
   return plan;
 }
@@ -181,83 +190,132 @@ function unwrap(bytes) {
 }
 
 /**
- * load(url, [von, bis]?) liefert { status, bytes, url, total }, write(daten, position) schreibt in die Zieldatei.
- * progress(erledigt, gesamt) zählt Segmente.
+ * type: hls, dash oder file (eine Datei, die load in Teilen liefert).
+ * format: mp4 (Vorgabe), mkv, m4a, mp3 oder wav. mp3 braucht einen angemeldeten Encoder, siehe save.worker.js.
+ * audio: Name der Tonspur, wie ihn media.js meldet (NAME oder Sprache). Ohne Angabe die Standardspur.
+ * title: Titel in den Angaben der Datei.
+ * load(url, [von, bis]?, signal, keep) liefert { status, bytes, url, total }. keep: Videodaten, die sich zum Fortsetzen aufheben lassen.
+ * write(daten, position) schreibt in die Zieldatei. progress(erledigt, gesamt) zählt Segmente.
  */
-export async function save({ url, type, height = 0, load, write, progress = () => {}, signal }) {
-  async function fetchBytes(target, range) {
+export async function save({ url, type, height = 0, format = 'mp4', audio = '', title = '', load, write, progress = () => {}, signal }) {
+  const target = FORMATS[format];
+  if (!target) throw new SaveError('format', 'Unbekanntes Format');
+  async function fetchBytes(address, range, keep = false) {
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted();
       let status = 0;
       try {
-        const answer = await load(target, range, signal);
+        const answer = await load(address, range, signal, keep);
         status = answer.status;
         if (status >= 200 && status < 300) return answer;
       } catch (error) { if (signal?.aborted) throw error; }
+      if (status === 413) throw new SaveError('format', 'Segment zu groß');
       const final = status >= 400 && status < 500 && status !== 408 && status !== 429;
       if (attempt >= (final ? 1 : 5)) throw new SaveError(status === 403 || status === 404 || status === 410 ? 'expired' : 'network', `Status ${status}`);
       await new Promise(done => setTimeout(done, final ? 400 : 500 * 2 ** attempt));
     }
   }
-  const list = async target => { const answer = await fetchBytes(target); return { text: new TextDecoder().decode(answer.bytes), url: answer.url || target }; };
-  const manifest = await list(url);
-  const plan = type === 'dash' ? planDash(manifest.text, manifest.url, height) : await planHls(manifest.text, manifest.url, height, list);
+  // Mediabunny verpackt Fehler beim Lesen teils in eigene. Der eigentliche Grund bleibt deshalb hier stehen.
+  let reason;
+  const noted = error => { if (error instanceof SaveError) reason ??= error; throw error; };
 
-  const texts = new Map([[ROOT + 'v.m3u8', playlist(plan.video)]]);
-  let root = ROOT + 'v.m3u8';
-  if (plan.audio) {
-    root = ROOT + 'main.m3u8';
-    texts.set(ROOT + 'a.m3u8', playlist(plan.audio));
-    texts.set(root, `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",DEFAULT=YES,AUTOSELECT=YES,URI="${ROOT}a.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=${plan.bandwidth || 1000000}` +
-      (plan.width && plan.height ? `,RESOLUTION=${plan.width}x${plan.height}` : '') + (plan.codecs ? `,CODECS="${plan.codecs}"` : '') + `,AUDIO="a"\n${ROOT}v.m3u8\n`);
-  }
-
-  // Ganze Segmente im Voraus laden, damit die Leitung nicht zwischen den Segmenten wartet.
-  const places = new Map(), cache = new Map(), done = new Set();
-  const total = plan.video.length + (plan.audio?.length ?? 0);
-  for (const segments of [plan.video, plan.audio ?? []]) segments.forEach((segment, index) => { if (!places.has(segment.url)) places.set(segment.url, { segments, index }); });
-  const count = segment => { if (!done.has(segment)) { done.add(segment); progress(done.size, total); } };
-  function segmentBytes(target) {
-    let entry = cache.get(target);
-    if (!entry) { entry = fetchBytes(target).then(answer => unwrap(answer.bytes)); entry.catch(() => {}); cache.set(target, entry); }
-    return entry;
-  }
-  async function open(target) {
-    if (texts.has(target)) return new BufferSource(new TextEncoder().encode(texts.get(target)));
-    const place = places.get(target);
-    const single = place?.segments.length === 1;
-    if (place && !single && !place.segments[place.index].range) {
-      const { segments, index } = place;
-      for (let i = index + 1; i <= index + AHEAD && i < segments.length; i++) if (!segments[i].range) segmentBytes(segments[i].url);
-      for (let i = index - 3; i >= 0 && cache.delete(segments[i].url); i--);
-      const bytes = await segmentBytes(target);
-      count(segments[index]);
-      return new BufferSource(bytes);
-    }
-    if (!place && !plan.video.concat(plan.audio ?? []).some(s => s.map?.url === target && s.map.range)) return new BufferSource(await segmentBytes(target));
-    // Eine große Datei mit Teilbereichen: nur die benötigten Stücke holen.
+  /** Eine große Datei: nur die benötigten Stücke holen, immer an denselben Grenzen, damit sie sich aufheben lassen. */
+  function pieces(address, read = () => {}) {
+    const blocks = new Map();
     let size;
+    const block = n => {
+      let entry = blocks.get(n);
+      if (!entry) {
+        const range = [n * BLOCK, size === undefined ? (n + 1) * BLOCK : Math.min((n + 1) * BLOCK, size)];
+        entry = fetchBytes(address, range, true).then(answer => { size ??= answer.total; return answer.bytes; });
+        entry.catch(() => blocks.delete(n));
+      } else blocks.delete(n);
+      blocks.set(n, entry); // zuletzt benutzt steht hinten
+      if (blocks.size > 12) blocks.delete(blocks.keys().next().value);
+      return entry;
+    };
     return new CustomSource({
-      getSize: async () => size ??= (await fetchBytes(target, [0, 1])).total,
+      getSize: async () => { if (size === undefined) await block(0).catch(noted); return size; },
       read: async (from, to) => {
-        if (single) progress(Math.min(to, size), size);
-        else for (const segment of place?.segments ?? []) if (segment.url === target && segment.range?.[0] < to && segment.range[1] <= to) count(segment);
-        return (await fetchBytes(target, [from, to])).bytes;
+        read(from, to, size);
+        const first = Math.floor(from / BLOCK), last = Math.floor((to - 1) / BLOCK), out = new Uint8Array(to - from);
+        const parts = await Promise.all(Array.from({ length: last - first + 1 }, (_, i) => block(first + i))).catch(noted);
+        parts.forEach((part, i) => {
+          const start = (first + i) * BLOCK, piece = part.subarray(Math.max(0, from - start), Math.min(part.length, to - start));
+          out.set(piece, Math.max(0, start - from));
+        });
+        return out;
       },
       prefetchProfile: 'network', maxCacheSize: 32 << 20
     });
   }
 
-  const input = new Input({ source: new CustomPathedSource(root, ({ path }) => open(path)), formats: HLS_FORMATS, formatOptions: { hls: { offsetTimestampsByDateTime: false } } });
+  let input, plan = {};
+  if (type === 'file') input = new Input({ source: pieces(url, (from, to, size) => progress(Math.min(to, size), size)), formats: ALL_FORMATS });
+  else {
+    const list = async address => { const answer = await fetchBytes(address); return { text: new TextDecoder().decode(answer.bytes), url: answer.url || address }; };
+    const manifest = await list(url);
+    plan = type === 'dash' ? planDash(manifest.text, manifest.url, height, audio, target.sound) : await planHls(manifest.text, manifest.url, height, list, audio, target.sound);
+
+    const texts = new Map([[ROOT + 'v.m3u8', playlist(plan.video)]]);
+    let root = ROOT + 'v.m3u8';
+    if (plan.audio) {
+      root = ROOT + 'main.m3u8';
+      texts.set(ROOT + 'a.m3u8', playlist(plan.audio));
+      texts.set(root, `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",DEFAULT=YES,AUTOSELECT=YES,URI="${ROOT}a.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=${plan.bandwidth || 1000000}` +
+        (plan.width && plan.height ? `,RESOLUTION=${plan.width}x${plan.height}` : '') + (plan.codecs ? `,CODECS="${plan.codecs}"` : '') + `,AUDIO="a"\n${ROOT}v.m3u8\n`);
+    }
+
+    // Ganze Segmente im Voraus laden, damit die Leitung nicht zwischen den Segmenten wartet.
+    const places = new Map(), cache = new Map(), done = new Set();
+    const total = plan.video.length + (plan.audio?.length ?? 0);
+    for (const segments of [plan.video, plan.audio ?? []]) segments.forEach((segment, index) => { if (!places.has(segment.url)) places.set(segment.url, { segments, index }); });
+    const count = segment => { if (!done.has(segment)) { done.add(segment); progress(done.size, total); } };
+    const segmentBytes = address => {
+      let entry = cache.get(address);
+      if (!entry) { entry = fetchBytes(address, undefined, true).then(answer => unwrap(answer.bytes)); entry.catch(() => {}); cache.set(address, entry); }
+      return entry.catch(noted);
+    };
+    const open = async address => {
+      if (texts.has(address)) return new BufferSource(new TextEncoder().encode(texts.get(address)));
+      const place = places.get(address);
+      const single = place?.segments.length === 1;
+      if (place && !single && !place.segments[place.index].range) {
+        const { segments, index } = place;
+        for (let i = index + 1; i <= index + AHEAD && i < segments.length; i++) if (!segments[i].range) segmentBytes(segments[i].url).catch(() => {});
+        for (let i = index - 3; i >= 0 && cache.delete(segments[i].url); i--);
+        const bytes = await segmentBytes(address);
+        count(segments[index]);
+        return new BufferSource(bytes);
+      }
+      if (!place && !plan.video.concat(plan.audio ?? []).some(s => s.map?.url === address && s.map.range)) return new BufferSource(await segmentBytes(address));
+      return pieces(address, (from, to, size) => {
+        if (single) progress(Math.min(to, size), size);
+        else for (const segment of place?.segments ?? []) if (segment.url === address && segment.range?.[0] < to && segment.range[1] <= to) count(segment);
+      });
+    };
+    input = new Input({ source: new CustomPathedSource(root, ({ path }) => open(path)), formats: HLS_FORMATS, formatOptions: { hls: { offsetTimestampsByDateTime: false } } });
+  }
+
   try {
-    const output = new Output({ format: new Mp4OutputFormat({ fastStart: false }), target: new StreamTarget(new WritableStream({ write: chunk => write(chunk.data, chunk.position) }), { chunked: true, chunkSize: 4 << 20 }) });
-    const conversion = await Conversion.init({ input, output, copy: { mode: 'forced', shiftTolerance: Infinity }, showWarnings: false });
-    const lost = conversion.discardedTracks.filter(entry => ['video', 'audio'].includes(entry.track.type));
-    if (!conversion.isValid || lost.some(entry => entry.track.type === 'video')) throw new SaveError('format', lost.map(entry => entry.reason).join(', '));
+    if (target.sound && !await input.getPrimaryAudioTrack()) throw new SaveError('noaudio');
+    const output = new Output({ format: target.make(), target: new StreamTarget(new WritableStream({ write: chunk => Promise.resolve(write(chunk.data, chunk.position)).catch(noted) }), { chunked: true, chunkSize: 4 << 20 }) });
+    // Höchstens Stereo und 48 kHz, mehr kann MP3 nicht.
+    const sound = async track => {
+      const channels = await track.getNumberOfChannels(), rate = await track.getSampleRate();
+      return { ...(target.bitrate && { bitrate: target.bitrate }), ...(format === 'mp3' && channels > 2 && { numberOfChannels: 2 }), ...(format === 'mp3' && rate > 48000 && { sampleRate: 48000 }) };
+    };
+    const conversion = await Conversion.init({
+      input, output, showWarnings: false, ...(target.sound && { tracks: 'primary', video: { discard: true }, audio: sound }),
+      copy: { mode: target.sound ? 'preferred' : 'forced', shiftTolerance: Infinity }, tags: tags => title ? { ...tags, title } : tags
+    });
+    const lost = conversion.discardedTracks.filter(entry => ['video', 'audio'].includes(entry.track.type) && entry.reason !== 'discarded_by_user');
+    const kept = conversion.utilizedTracks.some(track => track.type === 'video');
+    if (!conversion.isValid || !target.sound && !kept && lost.some(entry => entry.track.type === 'video')) throw new SaveError('format', lost.map(entry => entry.reason).join(', '));
     signal?.addEventListener('abort', () => conversion.cancel(), { once: true });
     await conversion.execute();
     signal?.throwIfAborted();
     progress(1, 1);
     return { height: plan.height || 0, silent: lost.length > 0 };
-  } finally { input.dispose(); }
+  } catch (error) { throw reason ?? error; } finally { input.dispose(); }
 }

@@ -279,7 +279,7 @@ internal sealed class Tabs : IDisposable
             Notice("Die Seite reagiert nicht mehr. Lade sie neu.");
             Changed();
         };
-        core.DownloadStarting += (_, e) => Downloading?.Invoke(e);
+        core.DownloadStarting += (_, e) => Downloading?.Invoke(tab, e);
         if (tab.Player) { SetupPlayer(tab, core); return; }
 
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
@@ -717,7 +717,7 @@ internal sealed class Tabs : IDisposable
     }
 
     // ---------- Zustand ----------
-    public event Action<CoreWebView2DownloadStartingEventArgs>? Downloading;
+    public event Action<Tab, CoreWebView2DownloadStartingEventArgs>? Downloading;
     public void Notice(string text) => shell.Send(new() { ["type"] = "notice", ["text"] = text });
     public void Changed() { if (!disposed) push.Start(); }
 

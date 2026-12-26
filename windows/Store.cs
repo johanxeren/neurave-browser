@@ -31,6 +31,22 @@ internal sealed class Visit
     public int Count { get; set; }
 }
 internal sealed record SavedTab(string Url, string Title, bool Pinned = false);
+/// <summary>Ein Download, wie er den Neustart übersteht. Downloads aus privaten Tabs kommen hier nie an.</summary>
+internal sealed record SavedDownload(string Id, string Path, string Url, string Kind, string State)
+{
+    public string Format { get; init; } = "";
+    public string Audio { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Error { get; init; } = "";
+    public string Referer { get; init; } = "";
+    public string Origin { get; init; } = "";
+    public string UserAgent { get; init; } = "";
+    public string Tag { get; init; } = "";
+    public int Height { get; init; }
+    public long Received { get; init; }
+    public long Total { get; init; }
+    public bool Fetched { get; init; }
+}
 internal sealed class Session
 {
     public List<SavedTab> Tabs { get; set; } = [];
@@ -52,6 +68,7 @@ internal sealed class Store : IDisposable
     public Settings Settings { get; }
     public List<Bookmark> Bookmarks { get; }
     public Session Session { get; private set; }
+    public List<SavedDownload> Downloads { get; private set; }
 
     public Store(string folder)
     {
@@ -63,6 +80,7 @@ internal sealed class Store : IDisposable
         Settings.Zoom = new(Settings.Zoom, StringComparer.OrdinalIgnoreCase);
         Bookmarks = Load<List<Bookmark>>("bookmarks") ?? [];
         Session = Load<Session>("session") ?? new();
+        Downloads = Load<List<SavedDownload>>("downloads") ?? [];
         visits = [];
         foreach (var v in Load<List<Visit>>("history") ?? []) visits[v.Url] = v;
         timer.Tick += (_, _) => Flush();
@@ -102,13 +120,14 @@ internal sealed class Store : IDisposable
         foreach (var name in dirty.ToArray())
             try
             {
-                Save(name, name switch { "settings" => Settings, "bookmarks" => Bookmarks, "session" => Session, _ => visits.Values.ToList() });
+                Save(name, name switch { "settings" => Settings, "bookmarks" => Bookmarks, "session" => Session, "downloads" => Downloads, _ => visits.Values.ToList() });
                 dirty.Remove(name);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { timer.Start(); }
     }
 
     public void SettingsChanged() => Mark("settings");
+    public void SetDownloads(List<SavedDownload> list) { if (list.SequenceEqual(Downloads)) return; Downloads = list; Mark("downloads"); }
     public void SetSession(Session session) { Session = session; Mark("session"); }
 
     public bool IsBookmarked(string url) => Bookmarks.Any(b => b.Url == url);

@@ -10,11 +10,11 @@ namespace NeuraveBrowser;
 internal sealed class Shell(string icons)
 {
     public const string Origin = "https://browser.neurave.internal";
-    const string Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; worker-src blob:; connect-src 'self' https://raw.githubusercontent.com";
+    const string Policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; worker-src blob:; connect-src 'self' https://raw.githubusercontent.com";
     static readonly string Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "ui")) + Path.DirectorySeparatorChar;
 
     public WebView2 View { get; } = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(15, 16, 19) };
-    /// <summary>Beantwortet /load und /write beim Speichern von Videos.</summary>
+    /// <summary>Beantwortet /load und /write beim Speichern von Videos. Der MP3-Encoder ist WebAssembly, daher wasm-unsafe-eval.</summary>
     public Func<CoreWebView2WebResourceRequestedEventArgs, Task>? Route;
     public event Action<JsonObject>? Message;
     /// <summary>Der gemeinsame Prozess aller Ansichten ist weg. Danach hilft nur ein Neustart.</summary>

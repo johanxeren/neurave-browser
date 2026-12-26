@@ -134,7 +134,7 @@ test('Abbrechen klappt, obwohl sich die Downloadliste während des Klicks erneue
   await page.evaluate(() => togglePanel('downloads'));
   await page.waitForTimeout(500);
   await page.hover('#panel .row');
-  const box = await page.locator('#panel .row .iconbutton').boundingBox();
+  const box = await page.locator('#panel .row').getByLabel('Abbrechen').boundingBox();
   await page.mouse.move(box.x + 15, box.y + 15); await page.mouse.down();
   await push(item(2));
   await page.mouse.up();

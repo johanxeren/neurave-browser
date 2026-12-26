@@ -77,7 +77,7 @@ internal sealed partial class MainForm : Form
             tabs.Fullscreen += on => SetFullscreen(on || full);
             tabs.Key += OnKey;
             tabs.KeepTyping += () => BeginInvoke(() => FocusAddress(keep: true));
-            downloads = new(shell, tabs.Media, tabs.Notice);
+            downloads = new(shell, tabs.Media, store, tabs.Notice, this);
             tabs.Downloading += downloads.FromPage;
             updates = new(proxy, Path.Combine(data, "Update"), Application.ProductVersion);
             updates.Changed += PushUpdate;
@@ -208,15 +208,15 @@ internal sealed partial class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (!RestartWanted && e.CloseReason == CloseReason.UserClosing && downloads?.Active == true &&
-            MessageBox.Show(this, "Ein Download läuft noch. Beim Schließen wird er abgebrochen.", Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.Cancel) e.Cancel = true;
+            MessageBox.Show(this, downloads.Lasting ? "Ein Download läuft noch. Er geht beim nächsten Start weiter." : "Ein Download läuft noch. Beim Schließen wird er abgebrochen.", Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.Cancel) e.Cancel = true;
         base.OnFormClosing(e);
         if (e.Cancel) return;
         var b = fullscreen ? normalBounds : WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         store.Session.Window = [b.X, b.Y, b.Width, b.Height];
         store.Session.Maximized = fullscreen ? wasMaximized : WindowState == FormWindowState.Maximized;
         store.SetSession(store.Session);
+        downloads?.Suspend();
         store.Dispose();
-        downloads?.CancelAll();
         tabs?.Dispose();
         shell.View.Dispose();
         proxy.Dispose();
@@ -345,7 +345,8 @@ internal sealed partial class MainForm : Form
             case "save":
                 if (tab == null || m["video"] is not JsonObject found || !Sites.IsWeb(found["url"]?.GetValue<string>() ?? "")) break;
                 var address = found["url"]!.GetValue<string>();
-                downloads!.SaveVideo(address, found["type"]?.GetValue<string>() ?? "", found["title"]?.GetValue<string>() ?? "", (int)(found["height"]?.GetValue<double>() ?? 0), tabs.HeadersFor(tab, address), tab.Private ? tab.Core?.CookieManager : null);
+                downloads!.SaveVideo(address, found["type"]?.GetValue<string>() ?? "", found["title"]?.GetValue<string>() ?? "", (int)(found["height"]?.GetValue<double>() ?? 0),
+                    found["format"]?.GetValue<string>() ?? "", found["audio"]?.GetValue<string>() ?? "", tabs.HeadersFor(tab, address), tab.Private, tab.Private ? tab.Core?.CookieManager : null);
                 break;
             case "saving": downloads!.Progress(Text("id"), Number("part")); break;
             case "saved": downloads!.Saved(Text("id"), m["ok"]?.GetValue<bool>() == true ? "" : Text("error")); break;
@@ -354,7 +355,7 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    void Hello() { PushSettings(); PushUpdate(); tabs!.PushState(); PushHome(); downloads!.Interrupted(); downloads.Push(); }
+    void Hello() { PushSettings(); PushUpdate(); tabs!.PushState(); PushHome(); downloads!.Restart(); downloads.Push(); }
 
     void PushUpdate() => shell.Send(new() { ["type"] = "update", ["state"] = updates!.State, ["version"] = updates.Version, ["part"] = updates.Part });
 

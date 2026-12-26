@@ -139,13 +139,16 @@ test('Oberfläche: Video speichern mit Qualitätswahl, Fortschritt und Hinweis',
   await push({ type: 'media', tab: 'a', report: { url: 'https://cdn.example/clips/master.m3u8', source: 'network', mime: '', body: readFileSync(join(clips, 'master.m3u8'), 'utf8') } });
   await wait(() => page.evaluate(() => document.getElementById('count').textContent === '1 Video'), 'Video erkannt');
   await page.click('#videos');
-  assert.deepEqual(await page.locator('.split option').allTextContents(), ['720p', '360p']);
-  await page.selectOption('.split select', '360');
+  assert.deepEqual(await page.locator('.split option').allTextContents(), ['720p', '360p', 'MP4', 'MKV', 'Nur Ton: M4A', 'Nur Ton: MP3', 'Nur Ton: WAV']);
+  await page.selectOption('.split select[aria-label^=Format]', 'mp3');
+  assert.equal(await page.locator('.split select').count(), 1, 'Qualität ist beim Ton egal');
+  await page.selectOption('.split select[aria-label^=Format]', 'mp4');
+  await page.selectOption('.split select[aria-label^=Qualität]', '360');
   await page.waitForTimeout(500);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/speichern.png` });
   await page.click('.split .button');
   await wait(() => last('save'), 'Speichern angefordert');
-  assert.deepEqual(last('save').video, { url: 'https://cdn.example/clips/master.m3u8', type: 'hls', title: 'Mein Testfilm', height: 360 });
+  assert.deepEqual(last('save').video, { url: 'https://cdn.example/clips/master.m3u8', type: 'hls', title: 'Mein Testfilm', height: 360, format: 'mp4', audio: '' });
 
   // Ab hier spielt der Test das Programm: Auftrag annehmen, Netz und Datei stellen.
   const item = { id: 'x1', name: 'Mein Testfilm.mp4', host: 'cdn.example', received: 0, total: 0, part: 0.42, video: true, error: '', state: 'running' };
@@ -155,6 +158,16 @@ test('Oberfläche: Video speichern mit Qualitätswahl, Fortschritt und Hinweis',
   assert.deepEqual([last('saved').id, last('saved').ok, last('saving').part], ['x1', true, 1]);
   writeFileSync(join(clips, 'fertig.mp4'), files.get('x1'));
   assert.match(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,nb_frames', '-of', 'csv=p=0', join(clips, 'fertig.mp4')]).toString(), /h264,200[\s\S]*aac/);
+  // Nur der Ton: MP3 und WAV werden im Browser neu berechnet, unter der echten Sicherheitsrichtlinie der Oberfläche.
+  for (const [format, codec] of [['mp3', 'mp3'], ['wav', 'pcm_s16le'], ['m4a', 'aac'], ['mkv', 'h264']]) {
+    await push({ type: 'save', id: 'f-' + format, url: 'https://cdn.example/clips/master.m3u8', kind: 'hls', height: 360, format, audio: '', title: 'Mein Testfilm' });
+    await wait(() => sent.some(m => m.cmd === 'saved' && m.id === 'f-' + format), format + ' fertig');
+    assert.deepEqual([last('saved').ok, last('saved').error], [true, ''], format);
+    writeFileSync(join(clips, 'fertig.' + format), files.get('f-' + format));
+    const [name, length] = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name:format=duration', '-of', 'csv=p=0', join(clips, 'fertig.' + format)]).toString().trim().split('\n').filter((_, i, all) => i === 0 || i === all.length - 1);
+    assert.equal(name, codec);
+    assert.ok(Math.abs(length - 8) < .2, `${format} dauert ${length}`);
+  }
 
   await push({ type: 'downloads', items: [{ ...item, state: 'done', received: 734003200, part: 1 }] });
   await page.click('#over .button');
@@ -163,7 +176,19 @@ test('Oberfläche: Video speichern mit Qualitätswahl, Fortschritt und Hinweis',
   await push({ type: 'downloads', items: [{ ...item, id: 'x2', name: 'Naturdokumentation Teil 2.mp4', received: 183500800, part: 0.42 }, { ...item, state: 'done', received: 734003200 }, { ...item, id: 'x3', name: 'Konzert.mp4', state: 'failed', error: 'encrypted' }] });
   await page.waitForTimeout(500);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/downloadliste.png` });
-  assert.match(await page.textContent('#panel'), /42 %, 184 MB/);
+  assert.match(await page.textContent('#panel'), /42\s%,\s184\sMB/);
+  // Alle Zustände, die von selbst oder auf Knopfdruck weitergehen
+  await push({ type: 'downloads', folder: 'D:\\Filme', items: [{ ...item, speed: 8.4e6, left: 750, total: 2e9, received: 9e8, part: .45, name: 'Film.mp4' }, { ...item, id: 'x5', state: 'waiting', name: 'Serie Folge 3.mkv' }, { ...item, id: 'x6', state: 'paused', name: 'Vortrag.mp4' },
+    { ...item, id: 'x7', state: 'queued', part: 0, name: 'Serie Folge 4.mkv' }, { ...item, id: 'x8', converting: true, name: 'Konzert.mp3' }, { ...item, id: 'x9', state: 'done', open: true, received: 9e6, name: 'Podcast.mp3' }, { ...item, id: 'x3', name: 'Konzert.mp4', state: 'failed', error: 'encrypted' }] });
+  await page.waitForTimeout(500);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/downloadliste-neu.png` });
+  for (const text of ['900 MB von 2,0 GB · 8,4 MB/s · noch 13 Min.', 'Geht von selbst weiter', 'Angehalten, 42 %', 'Wartet auf einen freien Platz', 'Wird umgewandelt, 42 %', 'D:\\Filme']) assert.ok((await page.textContent('#panel')).replaceAll('\u00a0', ' ').includes(text), text);
+  for (const [id, label, action] of [['x1', 'Anhalten', 'pause'], ['x6', 'Fortsetzen', 'resume'], ['x5', 'Jetzt versuchen', 'resume'], ['x9', 'Öffnen', 'open']]) {
+    await page.locator('#panel .row').filter({ hasText: { x1: 'Film.mp4', x5: 'Folge 3', x6: 'Vortrag', x9: 'Podcast' }[id] }).getByLabel(label).click({ force: true });
+    await wait(() => last('download').id === id && last('download').action === action, label);
+  }
+  await page.click('text=Ordner ändern'); await wait(() => last('download').action === 'choose', 'Ordner ändern');
+  await push({ type: 'downloads', items: [{ ...item, id: 'x2' }, { ...item, state: 'done' }] });
   assert.match(await page.textContent('#panel'), /verschlüsselt und lässt sich nicht speichern/);
   // Der Haken gehört nur zu einem Download, der auch angekommen ist.
   await page.waitForTimeout(1500);

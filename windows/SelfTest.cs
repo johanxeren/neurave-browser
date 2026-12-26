@@ -136,7 +136,10 @@ internal static class SelfTest
 
         var from = tabs.Active!;
         // Speichern wie über den Knopf in der Videoliste: einmal die Datei selbst, einmal aus einem Manifest zusammengesetzt.
-        Task Save(string name, string kind, string title) => Ui($$"""send('save', { tab: '{{from.Id}}', video: { url: '{{site + name}}', type: '{{kind}}', title: '{{title}}', height: 0 } })""");
+        Task Save(string name, string kind, string title, string format = "") => Ui($$"""send('save', { tab: '{{from.Id}}', video: { url: '{{site + name}}', type: '{{kind}}', title: '{{title}}', height: 0, format: '{{format}}', audio: '' } })""");
+        JsonNode? Entry(string name) => sent.LastOrDefault(m => m["type"]?.GetValue<string>() == "downloads")?["items"]!.AsArray().FirstOrDefault(d => d!["name"]!.GetValue<string>() == name);
+        string Status(string name) => Entry(name)?["state"]!.GetValue<string>() ?? "";
+        bool Starts(string name, params byte[] head) => Path.Combine(form.DataFolder, name) is var path && Status(name) == "done" && File.ReadAllBytes(path).AsSpan().StartsWith(head);
         bool Mp4(string name) => Path.Combine(form.DataFolder, name) is var path && File.Exists(path) && new FileInfo(path).Length > 6000 && Encoding.ASCII.GetString(File.ReadAllBytes(path), 4, 4) == "ftyp";
         await Save("film.mp4", "file", "Datei: Test?");
         await check("Video als Datei gespeichert", () => Is(Mp4("Datei Test.mp4")));
@@ -144,6 +147,25 @@ internal static class SelfTest
         await check("Video aus Manifest als MP4 gespeichert", () => Is(Mp4("Stream.mp4")));
         await Save("geheim.m3u8", "hls", "Geheim");
         await check("Verschlüsseltes Video abgelehnt", () => Is(sent.Any(m => m["type"]?.GetValue<string>() == "downloads" && m["items"]!.AsArray().Any(d => d!["error"]!.GetValue<string>() == "encrypted")) && !File.Exists(Path.Combine(form.DataFolder, "Geheim.mp4"))));
+        await Save("ganz.m3u8", "hls", "Matroska", "mkv");
+        await check("Video als MKV gespeichert", () => Is(Starts("Matroska.mkv", 0x1a, 0x45, 0xdf, 0xa3)));
+        await Save("film.mp4", "file", "Ton", "m4a");
+        await check("Nur Ton als M4A gespeichert", () => Is(Mp4("Ton.m4a") && Status("Ton.m4a") == "done"));
+        await Save("ganz.m3u8", "hls", "Lied", "mp3");
+        await check("Nur Ton als MP3 gespeichert", () => Is(Starts("Lied.mp3", "ID3"u8.ToArray()) || Starts("Lied.mp3", 0xff)));
+        await Save("ganz.m3u8", "hls", "Klang", "wav");
+        await check("Nur Ton als WAV gespeichert", () => Is(Starts("Klang.wav", "RIFF"u8.ToArray())));
+        await Save("wacklig.mp4", "file", "Wacklig");
+        await check("Nach Verbindungsabbrüchen vollständig geladen", () => Is(Status("Wacklig.mp4") == "done" && File.ReadAllBytes(Path.Combine(form.DataFolder, "Wacklig.mp4")).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(form.DataFolder, "Datei Test.mp4")))));
+        async Task Act(string name, string action) { if (Entry(name)?["id"]?.GetValue<string>() is { } id) await Ui($"send('download', {{ id: '{id}', action: '{action}' }})"); }
+        await Save("langsam.mp4", "file", "Pause");
+        await check("Langsamer Download läuft", () => Is(Status("Pause.mp4") == "running" && Entry("Pause.mp4")!["received"]!.GetValue<long>() > 0));
+        await Act("Pause.mp4", "pause");
+        await check("Download angehalten, Teildatei bleibt", () => Is(Status("Pause.mp4") == "paused" && File.Exists(Path.Combine(form.DataFolder, "Pause.mp4.teil"))));
+        await check("Angehaltener Download ist für den Neustart gemerkt", () => Is(form.Data.Downloads.Any(d => d.Path.EndsWith("Pause.mp4") && d.State == "Paused")));
+        await Act("Pause.mp4", "resume");
+        await check("Download fortgesetzt und fertig", () => Is(Mp4("Pause.mp4") && Status("Pause.mp4") == "done"));
+        await check("Keine Reste nach fertigen Downloads", () => Is(Directory.GetFileSystemEntries(form.DataFolder, "*.teil*").Length == 0));
         await Ui("togglePanel('downloads')");
         await Picture("downloads");
 
@@ -273,13 +295,17 @@ internal static class SelfTest
                     "/film.m3u8" => ("application/vnd.apple.mpegurl", Encoding.UTF8.GetBytes(Manifest)),
                     "/ganz.m3u8" => ("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:1,\nfilm.mp4\n#EXT-X-ENDLIST\n"u8.ToArray()),
                     "/geheim.m3u8" => ("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-KEY:METHOD=AES-128,URI=\"schluessel\"\n#EXTINF:1,\nfilm.mp4\n#EXT-X-ENDLIST\n"u8.ToArray()),
-                    "/film.mp4" => ("video/mp4", film[(int)from..(int)(to + 1)]),
+                    "/film.mp4" or "/wacklig.mp4" or "/langsam.mp4" => ("video/mp4", film[(int)from..(int)(to + 1)]),
                     _ => ("", Array.Empty<byte>())
                 };
-                var partial = ranged && path == "/film.mp4";
+                var partial = ranged && type == "video/mp4";
                 var head = $"HTTP/1.1 {(type == "" ? "404 Not Found" : partial ? "206 Partial Content" : "200 OK")}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n{(partial ? $"Content-Range: bytes {from}-{to}/{film.Length}\r\n" : "")}\r\n";
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(head));
-                await stream.WriteAsync(body);
+                // „wacklig“ reißt nach jedem Drittel ab, „langsam“ lässt Zeit zum Anhalten.
+                if (path == "/wacklig.mp4") body = body[..Math.Min(body.Length, film.Length / 3 + 1)];
+                if (path == "/langsam.mp4")
+                    foreach (var piece in body.Chunk(film.Length / 20)) { await stream.WriteAsync(piece); await Task.Delay(100); }
+                else await stream.WriteAsync(body);
             }
             catch (Exception e) when (e is IOException or SocketException) { }
         }

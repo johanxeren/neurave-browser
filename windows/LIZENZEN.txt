@@ -6,6 +6,8 @@ Microsoft.Web.WebView2   BSD-3-Clause    https://www.nuget.org/packages/Microsof
 tldts-experimental       MIT             https://github.com/remusao/tldts
 hls.js                   Apache-2.0      https://github.com/video-dev/hls.js
 Mediabunny               MPL-2.0         https://github.com/Vanilagy/mediabunny
+@mediabunny/mp3-encoder  MPL-2.0         https://github.com/Vanilagy/mediabunny
+LAME (MP3-Encoder)       LGPL-2.0        https://lame.sourceforge.io
 Shaka Player             Apache-2.0      https://github.com/shaka-project/shaka-player
 
 Die Filterlisten (EasyList, EasyPrivacy, uBlock Origin und weitere) stehen unter den Lizenzen ihrer Autoren.
