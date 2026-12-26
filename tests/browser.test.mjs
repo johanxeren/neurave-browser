@@ -165,6 +165,13 @@ test('Oberfläche: Video speichern mit Qualitätswahl, Fortschritt und Hinweis',
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/downloadliste.png` });
   assert.match(await page.textContent('#panel'), /42 %, 184 MB/);
   assert.match(await page.textContent('#panel'), /verschlüsselt und lässt sich nicht speichern/);
+  // Der Haken gehört nur zu einem Download, der auch angekommen ist.
+  await page.waitForTimeout(1500);
+  await push({ type: 'downloads', items: [{ ...item, id: 'x2', state: 'failed', error: 'network' }, { ...item, state: 'done' }] });
+  assert.equal(await page.getAttribute('#downloads', 'data-icon'), 'download');
+  await push({ type: 'downloads', items: [{ ...item, id: 'x4' }] });
+  await push({ type: 'downloads', items: [{ ...item, id: 'x4', state: 'done', part: 1 }] });
+  assert.equal(await page.getAttribute('#downloads', 'data-icon'), 'check');
   assert.deepEqual(problems, []);
   await page.close();
 });

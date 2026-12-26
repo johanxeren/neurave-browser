@@ -208,14 +208,14 @@ function renderBar() {
 /** Fortschritt aller laufenden Downloads als Ring um das Symbol. Am Ende wird kurz ein Haken gezeichnet. */
 const ring = shape('svg', { viewBox: '0 0 30 30', class: 'ring', 'aria-hidden': 'true' });
 ring.append(shape('circle', { cx: 15, cy: 15, r: 13, pathLength: 1 }), shape('circle', { cx: 15, cy: 15, r: 13, pathLength: 1 }));
-let busy = false;
+let busy = [];
 function renderRing() {
   const node = $('downloads'), running = downloads.filter(d => d.state === 'running'), known = running.filter(d => d.total > 0 || d.video);
-  if (!busy && running.length) ring.lastChild.style.strokeDashoffset = 1;
+  if (!busy.length && running.length) ring.lastChild.style.strokeDashoffset = 1;
   if (running.length) requestAnimationFrame(() => { ring.lastChild.style.strokeDashoffset = known.length ? 1 - known.reduce((sum, d) => sum + d.part, 0) / known.length : .72; });
   node.classList.toggle('busy', running.length > 0); node.classList.toggle('open', running.length > 0 && !known.length);
-  if (busy && !running.length && downloads.some(d => d.state === 'done')) { ring.lastChild.style.strokeDashoffset = 0; confirm(node, 'download'); }
-  busy = running.length > 0;
+  if (!running.length && downloads.some(d => d.state === 'done' && busy.includes(d.id))) { ring.lastChild.style.strokeDashoffset = 0; confirm(node, 'download'); }
+  busy = running.map(d => d.id);
 }
 /** Ein Punkt fliegt vom Knopf zu den Downloads, damit klar ist, wo das Video landet. */
 function fly(from) {
