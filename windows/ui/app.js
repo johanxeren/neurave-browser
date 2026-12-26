@@ -66,7 +66,7 @@ function renderTabs() {
   if (fresh && !held) for (const node of [...tabNodes.values(), $('newtab'), $('newprivate')]) spots.set(node, node.offsetLeft + node.glide.now()[0]);
   for (const [id, node] of tabNodes) if (!state.tabs.some(tab => tab.id === id)) {
     tabNodes.delete(id); spots.delete(node);
-    Object.assign(node.style, { position: 'absolute', left: node.offsetLeft + 'px', top: 0, bottom: '4px', width: node.offsetWidth + 'px', pointerEvents: 'none' });
+    Object.assign(node.style, { position: 'absolute', left: node.offsetLeft + 'px', top: '4px', bottom: '4px', width: node.offsetWidth + 'px', pointerEvents: 'none' });
     leave(node, { opacity: 0, scale: .9 }, 160);
   }
   let previous = glider;
@@ -195,7 +195,7 @@ function renderBar() {
     // Der Knopf wächst aus dem Symbol heraus. Breite und Adresszeile stehen dabei schon fest.
     if (grown && same) {
       const rest = videos.offsetWidth - 36;
-      move(videos.querySelector('.fill'), [{ clipPath: `inset(0 0 0 ${rest}px round 10px)` }, { clipPath: 'inset(0 0 0 0px round 10px)' }], 560, SPRING);
+      move(videos.querySelector('.fill'), [{ clipPath: `inset(0 0 0 ${rest}px round 8px)` }, { clipPath: 'inset(0 0 0 0px round 8px)' }], 560, SPRING);
       move(videos.querySelector('.glyph'), [{ transform: `translateX(${rest}px)` }, { transform: 'none' }], 560, SPRING);
       move($('count'), [{ opacity: 0, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], 460, OUT, 90);
       setTimeout(() => { const wave = el('i', { className: 'ring' }); videos.append(wave); leave(wave, { opacity: 0, transform: 'scale(1.3, 1.7)' }, 800); }, 240);
@@ -318,7 +318,8 @@ function notice(text, actions = [], time = 4000) {
 let placed = '';
 function place(force) {
   const r = $('page').getBoundingClientRect();
-  $('over').style.width = r.width + 'px';
+  // In schmalen Fenstern füllt die Seitenleiste alles, dann gehört der Streifen über sie.
+  $('over').style.width = (r.width || innerWidth) + 'px';
   const cover = !$('over').hidden ? Math.max(0, $('over').getBoundingClientRect().bottom - r.top) : 0;
   const message = { x: r.x, y: r.y, w: r.width, h: r.height, cover, dpr: devicePixelRatio };
   const key = JSON.stringify(message);
@@ -443,19 +444,24 @@ const PANELS = {
     const flag = (name, label, hint) => toggle(label, hint, settings[name], e => send('setting', { name, value: e.target.checked }));
     const choice = (name, label, options) => el('label', { className: 'setting' }, label, el('select', { onchange: e => send('setting', { name, value: e.target.value }) }, Object.entries(options).map(([value, text]) => el('option', { value, selected: settings[name] === value }, text))));
     const updated = settings.engineUpdated ? 'Filter vom ' + new Date(settings.engineUpdated).toLocaleDateString('de-DE') : 'Mitgelieferte Filter';
-    return [choice('search', 'Suchmaschine', { google: 'Google', duckduckgo: 'DuckDuckGo', startpage: 'Startpage', ecosia: 'Ecosia', bing: 'Bing' }),
+    const group = title => el('div', { className: 'group', role: 'heading', 'aria-level': '2', 'data-key': title }, title);
+    return [group('Allgemein'),
+      choice('search', 'Suchmaschine', { google: 'Google', duckduckgo: 'DuckDuckGo', startpage: 'Startpage', ecosia: 'Ecosia', bing: 'Bing' }),
       choice('startPage', 'Startseite', { google: 'Google', own: 'Meine Lesezeichen' }),
       choice('theme', 'Aussehen', { system: 'Wie Windows', light: 'Hell', dark: 'Dunkel' }),
       flag('restoreSession', 'Tabs beim Start wiederherstellen'),
+      group('Schutz und Privatsphäre'),
       flag('adblock', 'Werbung und Tracker blockieren', settings.engine === 'failed' ? 'Filter nicht verfügbar' : settings.engine === 'loading' ? 'Filter werden geladen' : updated),
       flag('secureDns', 'Verschlüsseltes DNS', 'Über Cloudflare 1.1.1.1'),
       flag('saveHistory', 'Verlauf speichern', 'Nur auf diesem PC'),
       flag('savePasswords', 'Passwörter speichern anbieten'),
-      flag('checkUpdates', 'Nach Updates suchen', 'Installiert wird erst, wenn du zustimmst.'),
       flag('allowLocal', 'Lokale Adressen erlauben', 'Für localhost beim Entwickeln. Dann erreichen auch Webseiten Dienste auf diesem PC.'),
+      group('Daten'),
       el('div', { className: 'setting' }, el('span', {}, 'Lesezeichen übernehmen', el('small', {}, 'Aus Chrome, Edge und Brave auf diesem PC')), button('Übernehmen', 'bookmark', () => send('import'))),
       el('div', { className: 'setting' }, el('span', {}, 'Browserdaten', el('small', {}, 'Du wirst überall abgemeldet.')), button('Cookies löschen', null, () => send('clear'))),
       el('div', { className: 'setting' }, 'Verlauf', button('Verlauf löschen', null, () => send('forget'))),
+      group('Updates'),
+      flag('checkUpdates', 'Nach Updates suchen', 'Installiert wird erst, wenn du zustimmst.'),
       updateRow()];
   }
 };

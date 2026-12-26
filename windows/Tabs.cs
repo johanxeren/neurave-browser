@@ -96,7 +96,7 @@ internal sealed class Tabs : IDisposable
         panel.Visible = Active is { View: not null, Url.Length: > 0 } && bounds is { Width: > 0, Height: > 0 };
         panel.Bounds = new(bounds.X, bounds.Y + hidden, bounds.Width, bounds.Height - hidden);
         // Die Seite behält Lage und Größe, nur ihr oberer Streifen wird abgeschnitten. So springt nichts.
-        if (Active?.View is { } view) view.Bounds = new(0, -hidden, bounds.Width, bounds.Height);
+        if (bounds.Width > 0 && Active?.View is { } view) view.Bounds = new(0, -hidden, bounds.Width, bounds.Height);
         if (panel.Visible) panel.BringToFront();
         foreach (var t in tabs) if (t.View != null) t.View.Visible = t == Active;
     }

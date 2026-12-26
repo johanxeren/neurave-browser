@@ -7,22 +7,22 @@ struct VideosSheet: View {
         let videos = browser.active?.videos ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Videos").font(.title2.weight(.semibold)).padding(.top, 30).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+                Text("Videos").font(.title2.weight(.semibold)).padding(.top, Space.xxl).padding(.bottom, Space.s).accessibilityAddTraits(.isHeader)
                 if videos.isEmpty {
                     Text("Auf dieser Seite wurde noch kein Video erkannt. Starte das Video auf der Seite, viele Seiten laden es erst dann.")
-                        .foregroundStyle(Color.muted).padding(.vertical, 8)
+                        .foregroundStyle(Color.muted).padding(.vertical, Space.s)
                 }
                 ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
                     if index > 0 { Rectangle().fill(Color.line).frame(height: 1 / 3) }
                     if let tab = browser.active { VideoRow(video: video, tab: tab, isFirst: index == 0).rise(index) }
                 }
                 if browser.active?.hasProtectedVideo == true {
-                    Text("Ein Video auf dieser Seite ist mit DRM geschützt. Es läuft nur auf der Seite selbst.").font(.footnote).foregroundStyle(Color.muted).padding(.top, 14)
+                    Text("Ein Video auf dieser Seite ist mit DRM geschützt. Es läuft nur auf der Seite selbst.").font(.footnote).foregroundStyle(Color.muted).padding(.top, Space.l)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 22)
-            .padding(.bottom, 24)
+            .padding(.horizontal, Space.edge)
+            .padding(.bottom, Space.xl)
             .animation(.smoothMove, value: videos)
         }
         .presentationDetents([.medium, .large])
@@ -44,10 +44,10 @@ struct VideoRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(name).font(.body.weight(.semibold)).foregroundStyle(Color.ink).lineLimit(2)
             Text((video.facts + [video.host]).joined(separator: " · ")).font(.footnote.monospacedDigit()).foregroundStyle(Color.muted)
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 if video.isPlayable {
                     PillButton(title: "Abspielen", symbol: "play.fill", primary: isFirst) {
                         Task { await Player.shared.play(video, height: height, in: tab) { browser.notify("Dieses Video lässt sich nur auf der Seite abspielen.") } }
@@ -73,8 +73,8 @@ struct VideoRow: View {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
                         .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(copied ? Color.brand : Color.ink)
-                        .frame(width: 48, height: 44)
-                        .background(Color.raised, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        .frame(width: Size.touch, height: Size.touch)
+                        .background(Color.raised, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
                 }
                 .buttonStyle(Press(scale: 0.96))
                 .accessibilityLabel(copied ? "Link kopiert" : "Link kopieren")
@@ -84,12 +84,12 @@ struct VideoRow: View {
                     copied = false
                 }
             }
-            .padding(.top, 9)
+            .padding(.top, Space.s)
             if !video.isPlayable, !video.drm {
-                Text(video.type == "dash" ? "iOS spielt dieses Format nur auf der Seite ab. Gespeichert wird es als MP4." : "iOS spielt dieses Format nur auf der Seite ab.").font(.footnote).foregroundStyle(Color.muted).padding(.top, 4)
+                Text(video.type == "dash" ? "iOS spielt dieses Format nur auf der Seite ab. Gespeichert wird es als MP4." : "iOS spielt dieses Format nur auf der Seite ab.").font(.footnote).foregroundStyle(Color.muted).padding(.top, Space.xs)
             }
         }
-        .padding(.vertical, 17)
+        .padding(.vertical, Space.l)
     }
 }
 
@@ -102,7 +102,7 @@ struct SaveButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 ZStack {
                     if let progress {
                         Circle().stroke(Color.line, lineWidth: 2.5)
@@ -118,9 +118,9 @@ struct SaveButton: View {
                 .frame(width: 18, height: 18)
                 if hasTitle { Text("Speichern").font(.subheadline).foregroundStyle(Color.ink) }
             }
-            .padding(.horizontal, 15)
-            .frame(minHeight: 44)
-            .background(Color.raised, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .padding(.horizontal, Space.l)
+            .frame(minHeight: Size.touch)
+            .background(Color.raised, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .animation(.smoothMove, value: progress)
             .animation(.pop, value: progress == nil)
         }

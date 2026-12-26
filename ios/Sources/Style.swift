@@ -19,6 +19,19 @@ extension Color {
     }
 }
 
+/// Feste Maße aus DESIGN.md, dasselbe 4er-Raster wie auf dem PC. Bedienflächen sind nach den Apple-Richtlinien mindestens 44 Punkte hoch.
+enum Space {
+    static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 12, l: CGFloat = 16, xl: CGFloat = 24, xxl: CGFloat = 32
+    /// Rand zum Bildschirm.
+    static let edge: CGFloat = 16
+}
+enum Radius {
+    static let control: CGFloat = 12, surface: CGFloat = 16
+}
+enum Size {
+    static let touch: CGFloat = 44, bar: CGFloat = 60
+}
+
 extension Animation {
     static let smoothMove = Animation.spring(duration: 0.38, bounce: 0.14)
     static let pop = Animation.spring(duration: 0.45, bounce: 0.38)
@@ -52,7 +65,7 @@ struct Ripple: View {
     private struct Wave { var scale = 1.0; var opacity = 0.0 }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
             .stroke(Color.brand, lineWidth: 2)
             .keyframeAnimator(initialValue: Wave(), trigger: trigger) { view, wave in
                 view.scaleEffect(wave.scale).opacity(wave.opacity)
@@ -103,10 +116,10 @@ struct PillLabel: View {
         Label(title, systemImage: symbol)
             .font(.subheadline.weight(primary ? .semibold : .regular))
             .lineLimit(1)
-            .padding(.horizontal, 15)
-            .frame(minHeight: 44)
+            .padding(.horizontal, Space.l)
+            .frame(minHeight: Size.touch)
             .foregroundStyle(primary ? Color.onBrand : Color.ink)
-            .background(primary ? Color.brand : Color.raised, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .background(primary ? Color.brand : Color.raised, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
     }
 }
 
@@ -128,7 +141,7 @@ struct Letter: View {
 struct LinkRow: View {
     var link: Link
     var body: some View {
-        HStack(spacing: 13) {
+        HStack(spacing: Space.m) {
             Letter(url: link.url)
             VStack(alignment: .leading, spacing: 2) {
                 Text(link.title.isEmpty ? Sites.label(URL(string: link.url)) : link.title).foregroundStyle(Color.ink)
@@ -138,7 +151,7 @@ struct LinkRow: View {
             Spacer(minLength: 0)
             if link.isBookmark { Image(systemName: "star.fill").font(.footnote).foregroundStyle(Color.brand).accessibilityLabel("Lesezeichen") }
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: Size.touch)
         .contentShape(Rectangle())
     }
 }

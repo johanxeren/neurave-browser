@@ -66,7 +66,7 @@ struct RootView: View {
             if let image = ui.flight {
                 Color.surface
                     .overlay(alignment: .top) { Image(uiImage: image).resizable().scaledToFill() }
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.surface, style: .continuous))
                     .shadow(color: .black.opacity(0.22), radius: 22, y: 8)
                     .matchedGeometryEffect(id: "seite", in: space, isSource: false)
                     .allowsHitTesting(false)
@@ -108,13 +108,13 @@ struct PageView: View {
             Color.surface
             if let tab = browser.active {
                 if let failure = tab.failure {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: Space.s) {
                         Text("Seite nicht erreichbar").font(.title2.weight(.semibold))
                         Text(failure).foregroundStyle(Color.muted)
-                        PillButton(title: "Erneut versuchen", symbol: "arrow.clockwise", primary: true) { tab.reload() }.padding(.top, 8)
+                        PillButton(title: "Erneut versuchen", symbol: "arrow.clockwise", primary: true) { tab.reload() }.padding(.top, Space.s)
                     }
                     .frame(maxWidth: 420, alignment: .leading)
-                    .padding(28)
+                    .padding(Space.xl)
                     .transition(.opacity)
                 } else if tab.url == nil {
                     HomeView().transition(.opacity)
@@ -172,13 +172,13 @@ struct HomeView: View {
     var body: some View {
         let links = browser.bookmarks.map { Link(url: $0.url, title: $0.title, isBookmark: true) } + browser.frequent
         if links.isEmpty {
-            Text("Lesezeichen und oft besuchte Seiten erscheinen hier.").foregroundStyle(Color.muted).multilineTextAlignment(.center).padding(40)
+            Text("Lesezeichen und oft besuchte Seiten erscheinen hier.").foregroundStyle(Color.muted).multilineTextAlignment(.center).padding(Space.xxl)
         } else {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 82), spacing: 10)], spacing: 24) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: Space.s)], spacing: Space.xl) {
                     ForEach(Array(links.enumerated()), id: \.element.id) { index, link in
                         Button { browser.go(link.url) } label: {
-                            VStack(spacing: 9) {
+                            VStack(spacing: Space.s) {
                                 Letter(url: link.url, size: 60)
                                 Text(link.title.isEmpty ? Sites.label(URL(string: link.url)) : link.title).font(.caption).foregroundStyle(Color.muted).lineLimit(1)
                             }
@@ -187,8 +187,8 @@ struct HomeView: View {
                         .rise(index)
                     }
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 70)
+                .padding(.horizontal, Space.edge)
+                .padding(.top, 72)
             }
         }
     }
@@ -201,18 +201,18 @@ struct NoticeView: View {
         VStack {
             Spacer()
             if let notice = browser.notice {
-                HStack(spacing: 12) {
+                HStack(spacing: Space.m) {
                     Text(notice.text).font(.subheadline).foregroundStyle(Color.ink).frame(maxWidth: .infinity, alignment: .leading)
                     if let tab = browser.tabs.first(where: { $0.id == notice.tab }), tab.blocked != nil {
-                        Button("Öffnen") { browser.dismissNotice(); tab.openBlocked() }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand).frame(minHeight: 44)
+                        Button("Öffnen") { browser.dismissNotice(); tab.openBlocked() }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand).frame(minHeight: Size.touch)
                     }
                 }
-                .padding(.horizontal, 18)
-                .frame(minHeight: 50)
-                .background(Color.raised, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                .padding(.horizontal, Space.l)
+                .frame(minHeight: 52)
+                .background(Color.raised, in: RoundedRectangle(cornerRadius: Radius.surface, style: .continuous))
                 .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 68)
+                .padding(.horizontal, Space.m)
+                .padding(.bottom, Size.bar + Space.s)
                 .frame(maxWidth: 560)
                 .onTapGesture { browser.dismissNotice() }
                 .transition(.offset(y: 40).combined(with: .scale(scale: 0.92, anchor: .bottom)).combined(with: .opacity))

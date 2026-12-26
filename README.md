@@ -7,6 +7,7 @@ Browser für Windows und iOS mit Videoerkennung (HLS, DASH, MP4) und Werbe-, Pop
 - `windows/` Programm in C# mit WebView2, Oberfläche in `windows/ui/`
 - `ios/` App in Swift mit WKWebView, Projektbeschreibung in `ios/project.yml` (XcodeGen)
 - `tests/` Tests in Node und einem echten Chromium (braucht ffmpeg und Chrome)
+- `DESIGN.md` Regeln für die Oberfläche, geprüft von `tests/design.test.mjs`
 
 ## Windows bauen
 

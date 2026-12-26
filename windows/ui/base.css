@@ -4,6 +4,11 @@
   color-scheme: light;
   --strip: #eceef1; --surface: #ffffff; --raised: #f3f4f6; --line: #e3e5e9; --hover: #1415190d; --press: #1415191a;
   --text: #141519; --muted: #666a73; --accent: #5b3fd6; --accent-soft: #5b3fd614; --on-accent: #ffffff;
+  /* Feste Maße, siehe DESIGN.md. Abstände, Radien, Schriftgrößen und Höhen kommen nur von hier, tests/design.test.mjs prüft das. */
+  --s-2: 2px; --s-4: 4px; --s-6: 6px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-20: 20px; --s-24: 24px; --s-32: 32px; --s-48: 48px;
+  --r-s: 4px; --r-m: 8px; --r-l: 12px; --r-xl: 16px; --r-full: 999px;
+  --h-s: 24px; --h-m: 32px; --h-l: 36px; --h-row: 52px;
+  --t-mini: 10px; --t-caption: 12px; --t-body: 14px; --t-subtitle: 16px; --t-title: 20px; --t-headline: 28px; --t-figure: 40px;
   --out: linear(0, .0276, .0936, .1793, .2724, .3653, .4533, .5338, .6059, .6691, .7239, .7708, .8106, .8441, .8721, .8954, .9147, .9306, .9437, .9544, .9632, .9703, .9761, .9807, .9845, .9876, .9901, .992, .9936, .9949, .9959, .9968, .9974, .9979, .9984, .9987, 1);
   --spring: linear(0, .0257, .0927, .187, .297, .4134, .5287, .6376, .7364, .8228, .8958, .9552, 1.0016, 1.036, 1.0598, 1.0746, 1.082, 1.0834, 1.0804, 1.0742, 1.066, 1.0566, 1.0468, 1.0373, 1.0284, 1.0203, 1.0134, 1.0075, 1.0028, .9992, .9965, .9947, .9936, .9931, .9931, .9934, .9939, .9947, .9955, .9963, .9971, .9978, .9984, .999, 1);
 }
@@ -25,7 +30,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .muted { color: var(--muted); }
 /* Fläche, die der Maus von Eintrag zu Eintrag folgt. */
-.trail { position: absolute; left: 0; top: 0; border-radius: 10px; background: var(--hover); opacity: 0; pointer-events: none; transition: opacity .18s; will-change: transform; }
+.trail { position: absolute; left: 0; top: 0; border-radius: var(--r-m); background: var(--hover); opacity: 0; pointer-events: none; transition: opacity .18s; will-change: transform; }
 .spin { width: 14px; height: 14px; animation: spin 1s linear infinite; color: var(--accent); }
 .spin circle { stroke-dasharray: .3 1; }
 @keyframes spin { to { rotate: 1turn; } }

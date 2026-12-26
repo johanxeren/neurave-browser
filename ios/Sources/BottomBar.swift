@@ -8,7 +8,7 @@ struct BottomBar: View {
 
     var body: some View {
         let tab = browser.active
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             if tab?.canGoBack == true {
                 BarButton(symbol: "chevron.backward", label: "Zurück") { tab?.webView?.goBack() }
                     .transition(.move(edge: .leading).combined(with: .opacity))
@@ -22,7 +22,7 @@ struct BottomBar: View {
                     .frame(minWidth: 21, minHeight: 21)
                     .overlay(RoundedRectangle(cornerRadius: 6.5, style: .continuous).strokeBorder(lineWidth: 1.6))
                     .foregroundStyle(Color.muted)
-                    .frame(width: 44, height: 44)
+                    .frame(width: Size.touch, height: Size.touch)
             }
             .buttonStyle(Press())
             .accessibilityLabel("Tabs, \(browser.tabs.count) offen")
@@ -32,8 +32,8 @@ struct BottomBar: View {
             }
             BarButton(symbol: "line.2.horizontal", label: "Menü") { ui.sheet = .menu }
         }
-        .padding(.horizontal, 6)
-        .frame(height: 58)
+        .padding(.horizontal, Space.s)
+        .frame(height: Size.bar)
         .frame(maxWidth: 760)
         .frame(maxWidth: .infinity)
         .background(Color.surface)
@@ -48,7 +48,7 @@ struct BottomBar: View {
     private func address(_ tab: BrowserTab?) -> some View {
         HStack(spacing: 0) {
             Button { ui.isEditing = true } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: Space.s) {
                     if tab?.url?.scheme == "http" { Image(systemName: "lock.open").font(.caption).foregroundStyle(Color.muted).accessibilityLabel("Nicht verschlüsselt") }
                     Text(tab?.url == nil ? "Suchen oder Adresse" : Sites.label(tab?.url))
                         .font(.subheadline)
@@ -60,7 +60,7 @@ struct BottomBar: View {
                 .offset(x: drag * 0.6)
                 .opacity(1 - min(abs(drag) / 160, 0.6))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.leading, tab?.url == nil ? 0 : 34)
+                .padding(.leading, tab?.url == nil ? 0 : Size.touch)
             }
             .buttonStyle(Press(scale: 0.98))
             .accessibilityHint("Adresse oder Suche eingeben")
@@ -70,15 +70,15 @@ struct BottomBar: View {
                         .font(.system(size: 14, weight: .medium))
                         .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(Color.muted)
-                        .frame(width: 38, height: 42)
+                        .frame(width: Size.touch, height: Size.touch)
                 }
                 .buttonStyle(Press())
                 .accessibilityLabel(tab.isLoading ? "Laden abbrechen" : "Neu laden")
             }
         }
-        .frame(height: 42)
-        .background(Color.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .padding(.horizontal, 4)
+        .frame(height: Size.touch)
+        .background(Color.raised, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+        .padding(.horizontal, Space.xs)
         .highPriorityGesture(DragGesture(minimumDistance: 14)
             .updating($drag) { value, drag, _ in drag = abs(value.translation.width) > abs(value.translation.height) ? value.translation.width : 0 }
             .onEnded { value in
@@ -109,7 +109,7 @@ struct BarButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(Color.muted).frame(width: 44, height: 44)
+            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(Color.muted).frame(width: Size.touch, height: Size.touch)
         }
         .buttonStyle(Press())
         .accessibilityLabel(label)
@@ -125,7 +125,7 @@ struct VideosButton: View {
     var body: some View {
         let count = browser.active?.videos.count ?? 0
         Button { ui.sheet = .videos } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: Space.s) {
                 Image(systemName: count > 0 ? "play.rectangle.fill" : "play.rectangle")
                     .font(.system(size: 16, weight: .medium))
                     .contentTransition(.symbolEffect(.replace))
@@ -135,10 +135,10 @@ struct VideosButton: View {
                 }
             }
             .foregroundStyle(count > 0 ? Color.onBrand : Color.muted)
-            .padding(.horizontal, count > 0 ? 12 : 0)
-            .frame(minWidth: 44)
-            .frame(height: 42)
-            .background(count > 0 ? Color.brand : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(.horizontal, count > 0 ? Space.m : 0)
+            .frame(minWidth: Size.touch)
+            .frame(height: Size.touch)
+            .background(count > 0 ? Color.brand : .clear, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .background { Ripple(trigger: finds) }
         }
         .buttonStyle(Press())
@@ -177,17 +177,17 @@ struct AddressEditor: View {
         let links = browser.suggestions(for: text)
         VStack(spacing: 0) {
             Color.clear.contentShape(Rectangle()).onTapGesture { close() }.accessibilityHidden(true)
-            VStack(spacing: 4) {
+            VStack(spacing: Space.xs) {
                 ForEach(links.reversed()) { link in
                     Button { browser.go(link.url); close() } label: { LinkRow(link: link) }
                         .buttonStyle(Press(scale: 0.98))
                         .transition(.opacity.combined(with: .offset(y: 18)).combined(with: .scale(scale: 0.96, anchor: .bottom)))
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
+            .padding(.horizontal, Space.edge)
+            .padding(.bottom, Space.s)
             .animation(.smoothMove, value: links)
-            HStack(spacing: 4) {
+            HStack(spacing: Space.xs) {
                 HStack(spacing: 0) {
                     TextField("Suchen oder Adresse eingeben", text: $text)
                         .focused($focused)
@@ -196,19 +196,19 @@ struct AddressEditor: View {
                         .autocorrectionDisabled()
                         .submitLabel(.go)
                         .onSubmit { browser.go(text); close() }
-                        .padding(.leading, 15)
+                        .padding(.leading, Space.m)
                     if !text.isEmpty {
-                        Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.muted).frame(width: 42, height: 46) }.accessibilityLabel("Eingabe löschen")
+                        Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.muted).frame(width: Size.touch, height: Size.touch) }.accessibilityLabel("Eingabe löschen")
                     }
                 }
-                .frame(height: 46)
-                .background(Color.raised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.brand, lineWidth: 1.5))
-                Button("Abbrechen") { close() }.font(.subheadline).foregroundStyle(Color.brand).padding(.horizontal, 10).frame(minHeight: 44)
+                .frame(height: Size.touch)
+                .background(Color.raised, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.brand, lineWidth: 1.5))
+                Button("Abbrechen") { close() }.font(.subheadline).foregroundStyle(Color.brand).padding(.horizontal, Space.m).frame(minHeight: Size.touch)
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 4)
-            .padding(.vertical, 8)
+            .padding(.leading, Space.edge)
+            .padding(.trailing, Space.xs)
+            .padding(.vertical, Space.s)
         }
         .frame(maxWidth: 760)
         .frame(maxWidth: .infinity)

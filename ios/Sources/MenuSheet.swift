@@ -9,7 +9,7 @@ struct MenuSheet: View {
         NavigationStack {
             List {
                 if let tab, let url {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Space.s) {
                         QuickAction(title: "Vorwärts", symbol: "chevron.forward") { tab.webView?.goForward(); ui.sheet = nil }.disabled(!tab.canGoForward)
                         QuickAction(title: browser.isBookmarked(url) ? "Gemerkt" : "Merken", symbol: browser.isBookmarked(url) ? "star.fill" : "star", isOn: browser.isBookmarked(url)) { browser.toggleBookmark(url, title: tab.name) }
                         QuickAction(title: "Suchen", symbol: "text.magnifyingglass") {
@@ -59,8 +59,8 @@ private struct RowLabel: View {
     var title: String
     var symbol: String
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(Color.muted).frame(width: 26)
+        HStack(spacing: Space.m) {
+            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(Color.muted).frame(width: 28)
             Text(title).foregroundStyle(Color.ink)
         }
         .frame(minHeight: 36)
@@ -72,13 +72,13 @@ private struct QuickLabel: View {
     var symbol: String
     var isOn = false
     var body: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: Space.s) {
             Image(systemName: symbol).font(.system(size: 19)).contentTransition(.symbolEffect(.replace)).frame(height: 24)
             Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(isOn ? Color.brand : Color.ink)
         .frame(maxWidth: .infinity, minHeight: 72)
-        .background(Color.raised, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .background(Color.raised, in: RoundedRectangle(cornerRadius: Radius.surface, style: .continuous))
     }
 }
 
@@ -157,9 +157,9 @@ struct DownloadsView: View {
         Page(title: "Downloads") {
             if browser.downloads.items.isEmpty { Text("Geladene Dateien liegen in der App „Dateien“ im Ordner Neurave.").foregroundStyle(Color.muted).plainRow() }
             ForEach(browser.downloads.items) { item in
-                HStack(spacing: 13) {
+                HStack(spacing: Space.m) {
                     Image(systemName: item.state == .done ? "doc" : item.state == .failed ? "exclamationmark.triangle" : "arrow.down").foregroundStyle(Color.brand).contentTransition(.symbolEffect(.replace)).frame(width: 32)
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         Text(item.name).lineLimit(1)
                         switch item.state {
                         case .running: ProgressView(value: item.progress).tint(.brand)
@@ -167,9 +167,9 @@ struct DownloadsView: View {
                         case .failed: Text(item.failure ?? "Fehlgeschlagen").font(.footnote).foregroundStyle(Color.muted)
                         }
                     }
-                    if item.state == .done, let file = item.file { ShareLink(item: file) { Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44) }.accessibilityLabel("\(item.name) teilen") }
+                    if item.state == .done, let file = item.file { ShareLink(item: file) { Image(systemName: "square.and.arrow.up").frame(width: Size.touch, height: Size.touch) }.accessibilityLabel("\(item.name) teilen") }
                 }
-                .frame(minHeight: 44)
+                .frame(minHeight: Size.touch)
                 .plainRow()
             }
             .onDelete { for item in $0.map({ browser.downloads.items[$0] }) { browser.downloads.remove(item) } }

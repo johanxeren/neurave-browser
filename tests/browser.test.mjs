@@ -291,7 +291,7 @@ test('Oberfläche: private Tabs, Anheften, Tab-Menü, Zoom und Updates', async (
     assert.equal(last('pin').tab, 'b');
     await wait(() => sent.filter(m => m.cmd === 'place').at(-1).cover === 0, 'Menü zu');
     await show([{ ...b, pinned: true, zoom: 125 }, a], 'b');
-    await wait(() => page.evaluate(() => { const g = glider.getBoundingClientRect(), t = document.querySelector('.tab.pinned').getBoundingClientRect(); return t.width === 38 && Math.abs(g.width - 38) < 1 && Math.abs(g.left - t.left) < 1; }), 'Angehefteter Tab ist schmal');
+    await wait(() => page.evaluate(() => { const g = glider.getBoundingClientRect(), t = document.querySelector('.tab.pinned').getBoundingClientRect(); return t.width === 40 && Math.abs(g.width - 40) < 1 && Math.abs(g.left - t.left) < 1; }), 'Angehefteter Tab ist schmal');
     assert.equal(await page.textContent('#zoom'), '125 %');
     await page.click('#zoom');
     assert.equal(last('zoom').by, 0);
