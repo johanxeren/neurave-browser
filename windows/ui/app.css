@@ -45,7 +45,7 @@ body { display: flex; flex-direction: column; overflow: hidden; background: var(
 #back:active:not(:disabled) svg { translate: -4px; } #forward:active:not(:disabled) svg { translate: 4px; }
 #address { flex: 1; min-width: 0; display: flex; align-items: center; height: var(--h-l); margin: 0 var(--s-4); background: var(--raised); border-radius: var(--r-m); position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .18s, background-color .18s; }
 #address:hover { box-shadow: inset 0 0 0 1px var(--line); }
-#address:has(#input:focus) { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--accent); }
+#address:not(.quiet):has(#input:focus) { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--accent); }
 #address button { height: 28px; min-width: 28px; margin: 0 var(--s-4); padding: 0 var(--s-6); display: flex; align-items: center; justify-content: center; gap: var(--s-4); border-radius: var(--r-s); color: var(--muted); font-size: var(--t-caption); font-variant-numeric: tabular-nums; transition: background-color .16s, color .16s; }
 #address button:hover { background: var(--hover); }
 #shield.on, #star.on { color: var(--accent); }

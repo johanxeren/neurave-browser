@@ -76,7 +76,7 @@ internal sealed partial class MainForm : Form
             tabs = new(this, shell, store, proxy, environment, icons);
             tabs.Fullscreen += on => SetFullscreen(on || full);
             tabs.Key += OnKey;
-            tabs.KeepTyping += () => BeginInvoke(() => FocusAddress(true));
+            tabs.KeepTyping += () => BeginInvoke(() => FocusAddress(keep: true));
             downloads = new(shell, tabs.Media, tabs.Notice);
             tabs.Downloading += downloads.FromPage;
             updates = new(proxy, Path.Combine(data, "Update"), Application.ProductVersion);
@@ -240,7 +240,7 @@ internal sealed partial class MainForm : Form
             Keys.Control | Keys.Shift | Keys.T => tabs.Reopen,
             Keys.Control | Keys.Tab or Keys.Control | Keys.PageDown => () => tabs.Step(1),
             Keys.Control | Keys.Shift | Keys.Tab or Keys.Control | Keys.PageUp => () => tabs.Step(-1),
-            Keys.Control | Keys.L or Keys.F6 or Keys.Alt | Keys.D => FocusAddress,
+            Keys.Control | Keys.L or Keys.F6 or Keys.Alt | Keys.D => () => FocusAddress(),
             Keys.Control | Keys.R or Keys.F5 => () => active?.Core?.Reload(),
             Keys.Alt | Keys.Left => () => active?.Core?.GoBack(),
             Keys.Alt | Keys.Right => () => active?.Core?.GoForward(),
@@ -266,14 +266,13 @@ internal sealed partial class MainForm : Form
     {
         var opening = tabs!.Open(url ?? store.Settings.HomeUrl, typing: true);
         tabs.PushState();
-        FocusAddress();
+        FocusAddress(fresh: true);
         PushHome();
         await opening;
     }
-    /// <summary>keep: weitertippen lassen, nichts neu markieren.</summary>
-    void FocusAddress(bool keep) { shell.View.Focus(); shell.Send(new() { ["type"] = "focus", ["keep"] = keep }); }
-    void FocusAddress() => FocusAddress(false);
-    async Task NewPrivate() { await tabs!.Open(null, hidden: true); FocusAddress(); }
+    /// <summary>keep: weitertippen lassen, nichts neu markieren. fresh: neuer Tab, die Leiste bleibt leer und unauffällig.</summary>
+    void FocusAddress(bool keep = false, bool fresh = false) { shell.View.Focus(); shell.Send(new() { ["type"] = "focus", ["keep"] = keep, ["fresh"] = fresh }); }
+    async Task NewPrivate() { await tabs!.Open(null, hidden: true); FocusAddress(fresh: true); }
     void Panel(string name) => shell.Send(new() { ["type"] = "panel", ["name"] = name });
 
     // ---------- Nachrichten der Oberfläche ----------

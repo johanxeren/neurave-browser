@@ -16,9 +16,12 @@ const bytes = n => n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : n
 let state = { tabs: [], active: null }, settings = {}, home = { bookmarks: [], frequent: [] }, downloads = [], historyItems = [];
 let panel = null, editing = false, overlay = null;
 /** Beim Tippen zeigt die Leiste die ganze Adresse, sonst nur das Wichtige. */
-const edit = on => { editing = on; $('field').classList.toggle('editing', on); };
+const edit = on => { editing = on; $('field').classList.toggle('editing', on); if (!on) quiet(false); };
+/** Im neuen Tab kann man sofort tippen, die Adressleiste bleibt dabei aber leer und unauffällig. */
+const quiet = on => $('address').classList.toggle('quiet', on);
 const media = new Map();
 const active = () => state.tabs.find(tab => tab.id === state.active);
+const addressOf = tab => tab?.player ? tab.title : tab?.url || '';
 const videosOf = id => media.get(id)?.list() || [];
 
 // ---------- Werbeschutz-Worker ----------
@@ -177,7 +180,7 @@ function renderBar() {
   $('back').disabled = !tab?.back; $('forward').disabled = !tab?.forward; $('reload').disabled = !page;
   swap($('reload'), tab?.loading ? 'stop' : 'reload'); $('reload').title = tab?.loading ? 'Laden abbrechen' : 'Neu laden (F5)'; $('reload').setAttribute('aria-label', $('reload').title);
   renderProgress(!!tab?.loading);
-  if (!editing) $('input').value = tab?.player ? tab.title : tab?.url || '';
+  if (!editing) $('input').value = addressOf(tab);
   renderAddress(tab, same);
   const blocked = tab?.blocked ? String(tab.blocked) : '';
   if (same) roll($('blocked'), blocked); else $('blocked').textContent = blocked;
@@ -234,7 +237,7 @@ function burst(node) { const wave = el('i', { className: 'wave' }); node.append(
 /** In Ruhe zeigt die Leiste, worauf es ankommt: die Domain. Beim Anklicken erscheint die ganze Adresse. */
 let address = null;
 function renderAddress(tab, same) {
-  const url = tab?.url || '', key = tab?.player ? tab.title : url;
+  const url = tab?.url || '', key = addressOf(tab);
   if (key === address) return;
   let parts = [key], host = key;
   if (!tab?.player && /^https?:/.test(url)) {
@@ -266,16 +269,18 @@ const input = $('input');
 let suggestions = [], picked = -1;
 // Nimmt eine ladende Seite kurz den Fokus, gibt das Programm ihn sofort zurück. Getipptes darf dabei nicht verschwinden.
 let away = 0, pressed = false;
-addEventListener('pointerdown', () => { pressed = true; }, true);
+addEventListener('pointerdown', e => { pressed = true; if ($('address').contains(e.target)) quiet(false); }, true);
 for (const event of ['pointerup', 'pointercancel']) addEventListener(event, () => { pressed = false; }, true);
 const quitInput = () => { clearTimeout(away); away = 0; edit(false); picked = -1; if (overlay === 'suggestions') closeOverlay(); renderBar(); };
+/** Ein unberührter neuer Tab gibt den Fokus ganz ab. Sonst wäre die Leiste bei der Rückkehr ins Fenster doch markiert. */
+const leaveInput = () => { const untouched = $('address').classList.contains('quiet'); quitInput(); if (untouched) input.blur(); };
 input.onfocus = () => {
   if (away) { clearTimeout(away); away = 0; return; }
   edit(true); picked = -1;
   if (pressed) setTimeout(() => input.select()); else input.select();
 };
-input.onblur = () => { if (document.activeElement === input) { clearTimeout(away); away = setTimeout(quitInput, 250); } else quitInput(); };
-input.oninput = () => { edit(true); picked = -1; const query = input.value.trim(); if (query) send('suggest', { query }); else closeOverlay(); };
+input.onblur = () => { if (document.activeElement === input) { clearTimeout(away); away = setTimeout(leaveInput, 250); } else quitInput(); };
+input.oninput = () => { edit(true); quiet(false); picked = -1; const query = input.value.trim(); if (query) send('suggest', { query }); else closeOverlay(); };
 input.onkeydown = e => {
   if (e.key === 'Escape') { edit(false); input.blur(); }
   else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && overlay === 'suggestions') {
@@ -512,7 +517,13 @@ const receive = {
   save(m) { startSave(m); },
   'save.stop'(m) { stopSave(m.id); },
   suggestions(m) { if (!editing || m.query !== input.value.trim()) return; suggestions = m.items; if (suggestions.length) showSuggestions(); else closeOverlay(); },
-  focus(m) { if (m.keep && editing) { input.focus(); return; } input.focus(); edit(true); input.select(); },
+  focus(m) {
+    input.focus();
+    if (m.keep && editing) return;
+    if (m.fresh) input.value = ''; else if ($('address').classList.contains('quiet')) input.value = addressOf(active());
+    edit(true); quiet(!!m.fresh);
+    input.select();
+  },
   panel(m) { togglePanel(m.name); },
   notice(m) { notice(m.text); },
   popup(m) {

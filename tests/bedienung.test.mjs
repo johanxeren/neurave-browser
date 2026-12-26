@@ -58,6 +58,43 @@ test('Neuer Tab: Getipptes bleibt stehen, auch wenn die Startseite lädt und kur
   await page.close();
 });
 
+test('Neuer Tab: Adressleiste ist leer und nicht markiert, bis man tippt', async () => {
+  const { page, push, problems } = await open('/index.html');
+  const google = tab('b', 'https://www.google.com/');
+  const look = () => page.evaluate(() => ({ text: input.value, marked: input.selectionEnd - input.selectionStart, focus: document.activeElement === input, ring: getComputedStyle($('address')).boxShadow }));
+  await push(state([tab('a')], 'a'));
+  await page.waitForTimeout(250);
+  const calm = (await look()).ring;
+  await push(state([tab('a'), google], 'b'));
+  await push({ type: 'focus', fresh: true });
+  await push(state([tab('a'), { ...google, title: 'Google' }], 'b'));
+  await page.waitForTimeout(250);
+  assert.deepEqual(await look(), { text: '', marked: 0, focus: true, ring: calm });
+  await page.keyboard.type('wetter');
+  await page.waitForTimeout(250);
+  const typed = await look();
+  assert.equal(typed.text, 'wetter');
+  assert.notEqual(typed.ring, calm, 'Beim Tippen zeigt der Rahmen, wo der Text landet');
+
+  // Strg+L markiert weiterhin die ganze Adresse.
+  await push(state([tab('a')], 'a'));
+  await push(state([tab('a'), google], 'b'));
+  await push({ type: 'focus', fresh: true });
+  await push({ type: 'focus', keep: false });
+  assert.deepEqual([(await look()).text, (await look()).marked], [google.url, google.url.length]);
+
+  // Fenster verlassen und zurückkommen: Die Leiste bleibt unauffällig und zeigt die Adresse.
+  await push(state([tab('a')], 'a'));
+  await push(state([tab('a'), google], 'b'));
+  await push({ type: 'focus', fresh: true });
+  await page.evaluate(() => input.dispatchEvent(new FocusEvent('blur')));
+  await page.waitForTimeout(500);
+  const back = await look();
+  assert.deepEqual([back.text, back.focus, back.ring], [google.url, false, calm]);
+  assert.deepEqual(problems, []);
+  await page.close();
+});
+
 test('Viele Tabs verdecken weder den Plus-Knopf noch die Fensterknöpfe, der aktive ist sichtbar', async () => {
   const { page, push } = await open('/index.html', { width: 700 });
   const many = Array.from({ length: 40 }, (_, i) => tab('t' + i));
