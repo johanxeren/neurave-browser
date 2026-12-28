@@ -13,11 +13,12 @@ final class Player: NSObject {
     func play(_ video: Video, height: Int?, in tab: BrowserTab, onFailure: @escaping () -> Void) async {
         guard let url = URL(string: video.url), video.isPlayable else { return }
         await tab.webView?.pauseAllMediaPlayback()
+        let headers = MediaFetcher.headers(frame: video.frame, media: url)
 
         // Viele Anbieter liefern nur aus, wenn die Anfrage aussieht wie die der Seite.
         var options: [String: Any] = [
-            "AVURLAssetHTTPHeaderFieldsKey": MediaFetcher.headers(frame: video.frame, media: url),
-            AVURLAssetHTTPCookiesKey: await MediaFetcher.cookies()
+            "AVURLAssetHTTPHeaderFieldsKey": headers,
+            AVURLAssetHTTPCookiesKey: await tab.fetcher.cookies()
         ]
         let agent = await tab.agent()
         if !agent.isEmpty { options[AVURLAssetHTTPUserAgentKey] = agent }
@@ -26,9 +27,18 @@ final class Player: NSObject {
 
         let item = AVPlayerItem(asset: AVURLAsset(url: url, options: options))
         if let height { item.preferredMaximumResolution = CGSize(width: CGFloat(height) * 4, height: CGFloat(height)) }
+        show(item, title: tab.name, onFailure: onFailure)
+    }
+
+    /// Eine gespeicherte Datei.
+    func open(_ file: URL, onFailure: @escaping () -> Void) {
+        show(AVPlayerItem(asset: AVURLAsset(url: file)), title: file.deletingPathExtension().lastPathComponent, onFailure: onFailure)
+    }
+
+    private func show(_ item: AVPlayerItem, title name: String, onFailure: @escaping () -> Void) {
         let title = AVMutableMetadataItem()
         title.identifier = .commonIdentifierTitle
-        title.value = tab.name as NSString
+        title.value = name as NSString
         title.extendedLanguageTag = "und"
         item.externalMetadata = [title]
 

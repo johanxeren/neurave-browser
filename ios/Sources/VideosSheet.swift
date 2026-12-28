@@ -34,7 +34,6 @@ struct VideoRow: View {
     var tab: BrowserTab
     var isFirst: Bool
     @Environment(Browser.self) private var browser
-    @State private var height: Int?
     @State private var copied = false
 
     /// Das wichtigste Video trägt den Titel der Seite, weitere ihren Dateinamen.
@@ -43,53 +42,73 @@ struct VideoRow: View {
         return isFirst && !tab.title.isEmpty ? tab.title : file.isEmpty || file == "/" ? video.host : file
     }
 
+    private var wish: Binding<Wish> { Binding { browser.wishes[video.url] ?? Wish() } set: { browser.wishes[video.url] = $0 } }
+    private var format: String { wish.wrappedValue.format ?? video.ownFormat }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(name).font(.body.weight(.semibold)).foregroundStyle(Color.ink).lineLimit(2)
             Text((video.facts + [video.host]).joined(separator: " · ")).font(.footnote.monospacedDigit()).foregroundStyle(Color.muted)
-            HStack(spacing: Space.s) {
-                if video.isPlayable {
-                    PillButton(title: "Abspielen", symbol: "play.fill", primary: isFirst) {
-                        Task { await Player.shared.play(video, height: height, in: tab) { browser.notify("Dieses Video lässt sich nur auf der Seite abspielen.") } }
-                    }
-                }
-                if video.isPlayable || video.isSavable, video.heights.count > 1 {
-                    Menu {
-                        Picker("Qualität", selection: $height) {
-                            Text("Automatisch").tag(Int?.none)
-                            ForEach(video.heights, id: \.self) { Text(verbatim: "\($0)p").tag(Int?.some($0)) }
-                        }
-                    } label: { PillLabel(title: height.map { "\($0)p" } ?? "Auto", symbol: "slider.horizontal.3") }
-                }
-                if video.isSavable {
-                    SaveButton(progress: browser.downloads.running(video)?.progress, isSaved: browser.downloads.isSaved(video), hasTitle: !video.isPlayable) {
-                        Task { browser.downloads.save(video, title: name, height: height, agent: await tab.agent()) }
-                    }
-                }
-                Button {
-                    UIPasteboard.general.string = video.url
-                    copied = true
-                } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .contentTransition(.symbolEffect(.replace))
-                        .foregroundStyle(copied ? Color.brand : Color.ink)
-                        .frame(width: Size.touch, height: Size.touch)
-                        .background(Color.raised, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                }
-                .buttonStyle(Press(scale: 0.96))
-                .accessibilityLabel(copied ? "Link kopiert" : "Link kopieren")
-                .sensoryFeedback(.success, trigger: copied) { $1 }
-                .task(id: copied) {
-                    guard copied, (try? await Task.sleep(for: .seconds(1.6))) != nil else { return }
-                    copied = false
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s) { buttons }
+                VStack(alignment: .leading, spacing: Space.s) { buttons }
             }
             .padding(.top, Space.s)
+            if video.isSavable {
+                ScrollView(.horizontal) { HStack(spacing: Space.s) { choices } }
+                    .scrollIndicators(.hidden)
+                    .scrollClipDisabled()
+                    .padding(.top, Space.xs)
+            }
             if !video.isPlayable, !video.drm {
-                Text(video.type == "dash" ? "iOS spielt dieses Format nur auf der Seite ab. Gespeichert wird es als MP4." : "iOS spielt dieses Format nur auf der Seite ab.").font(.footnote).foregroundStyle(Color.muted).padding(.top, Space.xs)
+                Text(video.type == "dash" ? "iOS spielt dieses Format nur auf der Seite ab. Speichern geht." : "iOS spielt dieses Format nur auf der Seite ab. Als MP4 gespeichert läuft es meistens.").font(.footnote).foregroundStyle(Color.muted).padding(.top, Space.xs)
             }
         }
         .padding(.vertical, Space.l)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if video.isPlayable {
+            PillButton(title: "Abspielen", symbol: "play.fill", primary: isFirst) {
+                Task { await Player.shared.play(video, height: wish.wrappedValue.height, in: tab) { browser.notify("Dieses Video lässt sich nur auf der Seite abspielen.") } }
+            }
+        }
+        if video.isSavable {
+            SaveButton(progress: browser.downloads.busy(video)?.progress, isSaved: browser.downloads.isSaved(video)) {
+                Task {
+                    let order = Downloads.Order(video: video, height: wish.wrappedValue.height ?? 0, format: format, audio: wish.wrappedValue.audio, title: name, agent: await tab.agent())
+                    browser.downloads.save(order, with: tab.fetcher)
+                }
+            }
+        }
+        Button {
+            UIPasteboard.general.string = video.url
+            copied = true
+        } label: {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(copied ? Color.brand : Color.ink)
+                .frame(width: Size.touch, height: Size.touch)
+                .background(Color.raised, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+        }
+        .buttonStyle(Press(scale: 0.96))
+        .accessibilityLabel(copied ? "Link kopiert" : "Link kopieren")
+        .sensoryFeedback(.success, trigger: copied) { $1 }
+        .task(id: copied) {
+            guard copied, (try? await Task.sleep(for: .seconds(1.6))) != nil else { return }
+            copied = false
+        }
+    }
+
+    /// Was es nur einmal gibt, steht nicht zur Wahl.
+    @ViewBuilder private var choices: some View {
+        if video.heights.count > 1, !Video.sounds.contains(format) {
+            Choice(title: "Qualität", selection: wish.height, entries: [(nil, "Beste Qualität")] + video.heights.map { ($0, "\($0)p") })
+        }
+        Choice(title: "Format zum Speichern", selection: Binding { format } set: { wish.wrappedValue.format = $0 }, entries: video.formats.map { ($0.id, $0.name) })
+        if video.tracks.count > 1 {
+            Choice(title: "Tonspur zum Speichern", selection: wish.audio, entries: [("", "Standard-Tonspur")] + video.tracks.map { ($0, "Ton: " + Video.language($0)) })
+        }
     }
 }
 
@@ -97,7 +116,6 @@ struct VideoRow: View {
 struct SaveButton: View {
     var progress: Double?
     var isSaved: Bool
-    var hasTitle: Bool
     var action: () -> Void
 
     var body: some View {
@@ -116,7 +134,7 @@ struct SaveButton: View {
                     }
                 }
                 .frame(width: 18, height: 18)
-                if hasTitle { Text("Speichern").font(.subheadline).foregroundStyle(Color.ink) }
+                Text(progress == nil ? isSaved ? "Gespeichert" : "Speichern" : "\(Int((progress ?? 0) * 100)) %").font(.subheadline.monospacedDigit()).foregroundStyle(Color.ink).lineLimit(1).contentTransition(.numericText())
             }
             .padding(.horizontal, Space.l)
             .frame(minHeight: Size.touch)

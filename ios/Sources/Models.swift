@@ -14,9 +14,17 @@ struct Visit: Codable, Identifiable, Equatable {
     var id: String { url }
 }
 
-struct SavedTab: Codable {
+struct SavedTab: Codable, Equatable {
     var url: String
     var title: String
+    var pinned: Bool?
+}
+
+/// Ausnahmen je Seite. In privaten Tabs gelten eigene, bis der letzte geschlossen ist.
+struct SiteRules: Codable, Equatable {
+    var ads: Set<String> = []
+    var popups: Set<String> = []
+    var zoom: [String: Double] = [:]
 }
 
 struct Preferences: Codable, Equatable {
@@ -26,8 +34,10 @@ struct Preferences: Codable, Equatable {
     /// google oder own (eigene Startseite mit Lesezeichen)
     var startPage = "google"
     var theme = "system"
+    var restoreSession = true
     var adsAllowed: Set<String> = []
     var popupsAllowed: Set<String> = []
+    var zoom: [String: Double] = [:]
 
     init() {}
     /// Fehlende Felder behalten ihren Standard, damit eine neue Version alte Dateien lesen kann.
@@ -38,6 +48,8 @@ struct Preferences: Codable, Equatable {
         search = try c.decodeIfPresent(String.self, forKey: .search) ?? search
         startPage = try c.decodeIfPresent(String.self, forKey: .startPage) ?? startPage
         theme = try c.decodeIfPresent(String.self, forKey: .theme) ?? theme
+        restoreSession = try c.decodeIfPresent(Bool.self, forKey: .restoreSession) ?? restoreSession
+        zoom = try c.decodeIfPresent([String: Double].self, forKey: .zoom) ?? zoom
         adsAllowed = try c.decodeIfPresent(Set<String>.self, forKey: .adsAllowed) ?? adsAllowed
         popupsAllowed = try c.decodeIfPresent(Set<String>.self, forKey: .popupsAllowed) ?? popupsAllowed
     }
@@ -51,6 +63,13 @@ struct SavedState: Codable {
     var active = 0
 }
 
+/// Was für ein Video zum Speichern gewählt ist. Bleibt, solange die App läuft.
+struct Wish: Equatable {
+    var height: Int?
+    var format: String?
+    var audio = ""
+}
+
 struct Link: Identifiable, Equatable {
     var url: String
     var title: String
@@ -59,10 +78,10 @@ struct Link: Identifiable, Equatable {
 }
 
 /// Ein erkanntes Video, so wie es shared/media.js liefert.
-struct Video: Decodable, Identifiable, Equatable {
-    struct Variant: Decodable, Equatable { var height: Double; var bandwidth: Double }
-    struct Track: Decodable, Equatable { var name: String }
-    struct Info: Decodable, Equatable {
+struct Video: Codable, Identifiable, Equatable {
+    struct Variant: Codable, Equatable { var height: Double; var bandwidth: Double }
+    struct Track: Codable, Equatable { var name: String }
+    struct Info: Codable, Equatable {
         var live: Bool
         var encrypted: Bool
         var duration: Double
@@ -85,6 +104,25 @@ struct Video: Decodable, Identifiable, Equatable {
     var isPlayable: Bool { !drm && (type == "hls" || type == "file" && !["webm", "mkv"].contains(fileExtension)) }
 
     var isSavable: Bool { !drm && info?.live != true && info?.encrypted != true }
+
+    static let sounds = ["m4a", "mp3", "wav"]
+    /// Das Format, in dem das Video beim Anbieter liegt. Aus Einzelteilen wird ohne andere Wahl MP4.
+    var ownFormat: String { type == "file" && ["webm", "mkv", "mov", "m4v"].contains(fileExtension) ? fileExtension : "mp4" }
+    /// Zielformate mit Namen. Für MP3 und WAV rechnet WebKit den Ton um, das kann es erst ab iOS 26.
+    var formats: [(id: String, name: String)] {
+        var out = [("mp4", "MP4"), ("mkv", "MKV"), ("m4a", "Nur Ton: M4A")]
+        if !out.contains(where: { $0.0 == ownFormat }) { out.insert((ownFormat, ownFormat.uppercased()), at: 0) }
+        if #available(iOS 26, *) { out += [("mp3", "Nur Ton: MP3"), ("wav", "Nur Ton: WAV")] }
+        return out
+    }
+    var tracks: [String] {
+        var seen: Set<String> = []
+        return (info?.audio ?? []).map(\.name).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+    /// Aus „de“ wird „Deutsch“, Namen bleiben, wie sie sind.
+    static func language(_ name: String) -> String {
+        name.range(of: "^[a-z]{2,3}(-[a-z0-9]+)*$", options: [.regularExpression, .caseInsensitive]) == nil ? name : Locale(identifier: "de").localizedString(forIdentifier: name) ?? name
+    }
 
     var facts: [String] {
         var out: [String] = []

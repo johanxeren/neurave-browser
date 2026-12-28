@@ -62,6 +62,99 @@ final class BrowserTests: XCTestCase {
         XCTAssertEqual(list.first?.isPlayable, true)
     }
 
+    func testFormateUndTonspuren() throws {
+        func file(_ name: String) -> Video { Video(url: "https://a.example/" + name, type: "file", size: 0, drm: false, frame: "", info: nil) }
+        XCTAssertEqual(file("film.webm?x=1").ownFormat, "webm")
+        XCTAssertEqual(file("film").ownFormat, "mp4")
+        XCTAssertEqual(file("film.webm").formats.map(\.id).prefix(4), ["webm", "mp4", "mkv", "m4a"])
+        XCTAssertEqual(file("film.mp4").formats.map(\.id).prefix(3), ["mp4", "mkv", "m4a"])
+        if #available(iOS 26, *) { XCTAssertEqual(file("film.mp4").formats.map(\.id).suffix(2), ["mp3", "wav"]) }
+
+        let collector = MediaCore.shared.collector()
+        let audio = ["de", "en", "de"].enumerated().map { "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"\($1)\",LANGUAGE=\"\($1)\",URI=\"\($0).m3u8\"" }.joined(separator: "\n")
+        XCTAssertTrue(collector.add(["url": "https://cdn.example/m.m3u8", "body": "#EXTM3U\n\(audio)\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360,AUDIO=\"a\"\nv.m3u8\n", "mime": "text/plain"]))
+        XCTAssertEqual(try XCTUnwrap(collector.list().first).tracks, ["de", "en"])
+        XCTAssertEqual(Video.language("de"), "Deutsch")
+        XCTAssertEqual(Video.language("Kommentar"), "Kommentar")
+    }
+
+    func testTabsAnheftenPrivatUndZoom() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let one = URL(string: "http://localhost:1/eins")!, two = URL(string: "http://localhost:1/zwei")!, secret = URL(string: "http://localhost:1/geheim")!
+        let first = Browser(folder: folder, first: one)
+        first.open(two)
+        first.pin(try XCTUnwrap(first.active))
+        XCTAssertEqual(first.tabs.map(\.url), [two, one], "Angeheftete stehen vorn")
+
+        first.newPrivateTab(secret)
+        let hidden = try XCTUnwrap(first.active)
+        XCTAssertTrue(hidden.isPrivate)
+        XCTAssertFalse(hidden.fetcher.store.isPersistent, "Cookies bleiben nur im Speicher")
+        first.open(secret, from: hidden)
+        XCTAssertTrue(first.active!.isPrivate, "Aus privat wird nie normal")
+        first.pin(hidden)
+        XCTAssertFalse(hidden.isPinned)
+        first.toggleAds(in: hidden)
+        first.zoom(hidden, by: 1)
+        XCTAssertEqual(hidden.zoom, 1.1)
+        XCTAssertTrue(first.allowsAds(on: secret, in: hidden))
+        XCTAssertFalse(first.allowsAds(on: one, in: first.tabs[0]), "Private Ausnahmen gelten nur privat")
+        XCTAssertEqual(first.preferences, Preferences())
+        first.saveNow()
+        let text = try String(contentsOf: folder.appending(path: "browser.json"), encoding: .utf8)
+        XCTAssertFalse(text.contains("geheim"), "Private Tabs werden nie gespeichert")
+
+        first.tabs.filter(\.isPrivate).forEach(first.close)
+        XCTAssertTrue(first.closed.isEmpty)
+        first.newPrivateTab(secret)
+        XCTAssertFalse(first.allowsAds(on: secret, in: first.active!), "Mit dem letzten privaten Tab ist alles vergessen")
+        XCTAssertFalse(first.active!.fetcher === hidden.fetcher)
+        first.close(first.active!)
+
+        let normal = try XCTUnwrap(first.tabs.last)
+        first.zoom(normal, by: -1)
+        XCTAssertEqual(first.tabs.map(\.zoom), [0.9, 0.9], "Zoom gilt für die Website")
+        first.close(normal)
+        XCTAssertEqual(first.tabs.map(\.url), [two])
+        first.reopen()
+        XCTAssertEqual(first.tabs.map(\.url), [two, one])
+        first.preferences.restoreSession = false
+        first.saveNow()
+        let second = Browser(folder: folder)
+        XCTAssertEqual(second.tabs.map(\.url), [two], "Ohne Wiederherstellen kommen nur angeheftete Tabs zurück")
+        XCTAssertEqual(second.tabs.map(\.isPinned), [true])
+        (first.tabs + second.tabs).forEach { $0.close() }
+    }
+
+    /// Ein angehaltener Download geht nach einem Neustart der App dort weiter, wo er war.
+    func testDownloadNachNeustart() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let server = try await Server(), origin = "http://127.0.0.1:\(server.port)"
+        let video = Video(url: origin + "/film.mp4", type: "file", size: 0, drm: false, frame: origin + "/rahmen", info: nil)
+        let first = Downloads(folder: folder)
+        for n in 1...4 { first.save(.init(video: video, height: n, title: "Neustart \(n)"), with: .shared) }
+        XCTAssertEqual(first.items.map(\.state), [.queued, .running, .running, .running], "Drei laufen, der vierte wartet")
+        first.items.forEach(first.pause)
+        first.save(.init(video: video, height: 9, title: "Privat"), with: MediaFetcher(store: .nonPersistent(), isPrivate: true))
+
+        let second = Downloads(folder: folder)
+        XCTAssertEqual(second.items.map(\.name), ["Neustart 4.mp4", "Neustart 3.mp4", "Neustart 2.mp4", "Neustart 1.mp4"], "Der private fehlt")
+        XCTAssertEqual(Set(second.items.map(\.state)), [.paused])
+        second.items.forEach(second.resume)
+        try await wait("Alle fertig") { second.items.allSatisfy { $0.state == .done } }
+        for item in second.items {
+            let file = try XCTUnwrap(item.file)
+            XCTAssertEqual(try Data(contentsOf: file).count, item.received)
+            try FileManager.default.removeItem(at: file)
+        }
+        second.clear()
+        XCTAssertTrue(second.items.isEmpty)
+        first.items.forEach(first.remove)
+    }
+
     func testSpeichernUndLaden() throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -142,30 +235,45 @@ final class BrowserTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(700))
         }
 
-        // Speichern: aus Einzelteilen zusammengesetzt und als fertige Datei. iOS muss beide Dateien selbst lesen können.
+        // Speichern: aus Einzelteilen zusammengesetzt, als fertige Datei und umgewandelt. iOS muss die Dateien selbst lesen können.
         let stream = try XCTUnwrap(tab.videos.first { $0.url.hasSuffix("/master.m3u8") })
-        for video in [stream, Video(url: "http://127.0.0.1:\(server.port)/film.mp4", type: "file", size: 0, drm: false, frame: "http://127.0.0.1:\(server.port)/rahmen", info: nil)] {
-            browser.downloads.save(video, title: "Mein: Film?", height: 180, agent: await tab.agent())
+        let film = Video(url: "http://127.0.0.1:\(server.port)/film.mp4", type: "file", size: 0, drm: false, frame: "http://127.0.0.1:\(server.port)/rahmen", info: nil)
+        var wishes = [(stream, ""), (film, ""), (stream, "m4a"), (film, "mkv")]
+        if #available(iOS 26, *) { wishes += [(film, "mp3"), (stream, "wav")] }
+        for (video, format) in wishes {
+            let what = video.type + " " + format
+            browser.downloads.save(.init(video: video, height: 180, format: format, title: "Mein: Film?", agent: await tab.agent()), with: tab.fetcher)
             // Anhalten und Fortsetzen darf der fertigen Datei nicht schaden.
-            let started = try XCTUnwrap(browser.downloads.items.first)
-            try await Task.sleep(for: .milliseconds(150))
-            browser.downloads.pause(started)
-            if started.state == .paused {
-                try await Task.sleep(for: .milliseconds(300))
-                XCTAssertEqual(started.state, .paused)
-                browser.downloads.resume(started)
-            }
-            try await wait("Video gespeichert \(video.type)", seconds: 25) { self.browser.downloads.items.first?.state != .running }
             let item = try XCTUnwrap(browser.downloads.items.first)
-            XCTAssertNil(item.failure)
+            try await Task.sleep(for: .milliseconds(150))
+            browser.downloads.pause(item)
+            if item.state == .paused {
+                try await Task.sleep(for: .milliseconds(300))
+                XCTAssertEqual(item.state, .paused)
+                browser.downloads.resume(item)
+            }
+            try await wait("Video gespeichert \(what)", seconds: 25) { !item.isBusy }
+            XCTAssertNil(item.failure, what)
             XCTAssertEqual(item.progress, 1)
-            let file = try XCTUnwrap(item.file)
-            XCTAssertEqual(file.lastPathComponent, "Mein Film.mp4")
-            let asset = AVURLAsset(url: file)
-            let (duration, tracks, plays) = try await asset.load(.duration, .tracks, .isPlayable)
-            XCTAssertEqual(duration.seconds, 5, accuracy: 0.3)
-            XCTAssertEqual(Set(tracks.map(\.mediaType)), [.video, .audio])
-            XCTAssertTrue(plays)
+            let file = try XCTUnwrap(item.file, what)
+            XCTAssertEqual(file.lastPathComponent, "Mein Film." + (format.isEmpty ? "mp4" : format))
+            if format == "mkv" {
+                // MKV liest iOS nicht selbst. Die Kennung und die Größe müssen stimmen.
+                let data = try Data(contentsOf: file)
+                XCTAssertEqual(data.prefix(4), Data([0x1A, 0x45, 0xDF, 0xA3]))
+                XCTAssertGreaterThan(data.count, 10_000)
+            } else {
+                let (duration, tracks, plays) = try await AVURLAsset(url: file).load(.duration, .tracks, .isPlayable)
+                XCTAssertEqual(duration.seconds, 5, accuracy: 0.3, what)
+                XCTAssertEqual(Set(tracks.map(\.mediaType)), format.isEmpty ? [.video, .audio] : [.audio], what)
+                XCTAssertTrue(plays, what)
+            }
+            if format == "m4a" {
+                ui.sheet = .downloads
+                try await picture("10-downloads")
+                ui.sheet = nil
+                try await Task.sleep(for: .milliseconds(600))
+            }
             try FileManager.default.removeItem(at: file)
         }
 
@@ -185,6 +293,10 @@ final class BrowserTests: XCTestCase {
         // Tabs
         await tab.takeSnapshot()
         XCTAssertNotNil(tab.snapshot)
+        browser.newPrivateTab()
+        try await picture("11-privat")
+        let hidden = try XCTUnwrap(browser.active)
+        browser.activate(tab)
         ui.setTabs(true, from: tab.snapshot)
         try await wait("Seite in ihre Karte geflogen") { self.ui.showsTabs && self.ui.flight == nil }
         try await picture("8-tabs")
@@ -195,6 +307,7 @@ final class BrowserTests: XCTestCase {
         try await picture("9-hell")
         ui.sheet = nil
         browser.preferences.theme = "system"
+        browser.close(hidden)
         browser.close(tab)
         XCTAssertEqual(browser.tabs.count, count - 1)
         XCTAssertNil(tab.webView)

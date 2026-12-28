@@ -3,7 +3,7 @@ import SwiftUI
 /// Was gerade über der Seite liegt.
 @MainActor @Observable
 final class Interface {
-    enum Sheet: String, Identifiable { case videos, menu; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case videos, downloads, menu; var id: String { rawValue } }
     var sheet: Sheet?
     var showsTabs = false
     var isEditing = false
@@ -31,6 +31,8 @@ struct NeuraveApp: App {
     static let browser = Browser()
     static let interface = Interface()
     @Environment(\.scenePhase) private var phase
+
+    init() { Self.browser.downloads.restart() }
 
     var body: some Scene {
         WindowGroup {
@@ -80,10 +82,12 @@ struct RootView: View {
             NoticeView().zIndex(4)
         }
         .animation(reduceMotion ? .easeOut(duration: 0.2) : .smoothMove, value: ui.isEditing)
+        .animation(.easeOut(duration: 0.35), value: browser.active?.isPrivate)
         .sheet(item: $ui.sheet) { sheet in
             Group {
                 switch sheet {
                 case .videos: VideosSheet()
+                case .downloads: NavigationStack { DownloadsView() }.presentationDetents([.medium, .large])
                 case .menu: MenuSheet()
                 }
             }
@@ -98,7 +102,8 @@ struct RootView: View {
     }
 
     private var scheme: ColorScheme? {
-        switch browser.preferences.theme { case "light": .light; case "dark": .dark; default: nil }
+        if browser.active?.isPrivate == true { return .dark }
+        return switch browser.preferences.theme { case "light": .light; case "dark": .dark; default: nil }
     }
 }
 
@@ -120,7 +125,7 @@ struct PageView: View {
                     .padding(Space.xl)
                     .transition(.opacity)
                 } else if tab.url == nil {
-                    HomeView().transition(.opacity)
+                    if tab.isPrivate { PrivateView().transition(.opacity) } else { HomeView().transition(.opacity) }
                 } else {
                     WebHost(tab: tab, index: browser.tabs.firstIndex { $0.id == tab.id } ?? 0)
                 }
@@ -197,8 +202,35 @@ struct HomeView: View {
     }
 }
 
+/// Startseite eines privaten Tabs.
+struct PrivateView: View {
+    @State private var isShown = false
+
+    var body: some View {
+        VStack(spacing: Space.s) {
+            Image(systemName: "eye.slash")
+                .font(.system(size: 34, weight: .light))
+                .foregroundStyle(Color.brand)
+                .symbolEffect(.bounce, value: isShown)
+                .frame(width: 80, height: 80)
+                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.surface, style: .continuous))
+                .accessibilityHidden(true)
+                .padding(.bottom, Space.l)
+                .rise(0)
+            Text("Privater Tab").font(.title2.weight(.semibold)).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader).rise(1)
+            Text("Verlauf, Cookies und Anmeldungen verschwinden, sobald du alle privaten Tabs schließt.").foregroundStyle(Color.ink).rise(2)
+            Text("Downloads und Lesezeichen bleiben. Webseiten und dein Internetanbieter können deinen Besuch weiterhin sehen.").font(.footnote).foregroundStyle(Color.muted).rise(3)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 420)
+        .padding(Space.xl)
+        .onAppear { isShown = true }
+    }
+}
+
 struct NoticeView: View {
     @Environment(Browser.self) private var browser
+    @Environment(Interface.self) private var ui
 
     var body: some View {
         VStack {
@@ -208,6 +240,8 @@ struct NoticeView: View {
                     Text(notice.text).font(.subheadline).foregroundStyle(Color.ink).frame(maxWidth: .infinity, alignment: .leading)
                     if let tab = browser.tabs.first(where: { $0.id == notice.tab }), tab.blocked != nil {
                         Button("Öffnen") { browser.dismissNotice(); tab.openBlocked() }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand).frame(minHeight: Size.touch)
+                    } else if notice.isDownload, ui.sheet != .downloads {
+                        Button("Anzeigen") { browser.dismissNotice(); ui.sheet = .downloads }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand).frame(minHeight: Size.touch)
                     }
                 }
                 .padding(.horizontal, Space.l)

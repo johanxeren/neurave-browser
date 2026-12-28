@@ -1,15 +1,22 @@
 import SwiftUI
 
 /// Zwei Graustufen und eine Akzentfarbe aus dem Neurave-Logo, dieselben Werte wie auf dem PC.
+/// In privaten Tabs taucht alles in die Akzentfarbe, damit man es nie übersieht. Die Ansichten merken den Wechsel selbst, weil sie dabei den aktiven Tab lesen.
+@MainActor
 extension Color {
-    static let strip = dynamic(0xECEEF1, 0x0F1013)
-    static let surface = dynamic(0xFFFFFF, 0x17181C)
-    static let raised = dynamic(0xF3F4F6, 0x212329)
-    static let line = dynamic(0xE3E5E9, 0x2B2D34)
+    static var strip: Color { isPrivate ? hidden.strip : plain.strip }
+    static var surface: Color { isPrivate ? hidden.surface : plain.surface }
+    static var raised: Color { isPrivate ? hidden.raised : plain.raised }
+    static var line: Color { isPrivate ? hidden.line : plain.line }
+    static var muted: Color { isPrivate ? hidden.muted : plain.muted }
     static let ink = dynamic(0x141519, 0xF1F1F4)
-    static let muted = dynamic(0x666A73, 0x92959E)
     static let brand = dynamic(0x5B3FD6, 0xB29CFF)
     static let onBrand = dynamic(0xFFFFFF, 0x160D33)
+
+    private static var isPrivate: Bool { NeuraveApp.browser.active?.isPrivate == true }
+    private typealias Tones = (strip: Color, surface: Color, raised: Color, line: Color, muted: Color)
+    private static let plain: Tones = (dynamic(0xECEEF1, 0x0F1013), dynamic(0xFFFFFF, 0x17181C), dynamic(0xF3F4F6, 0x212329), dynamic(0xE3E5E9, 0x2B2D34), dynamic(0x666A73, 0x92959E))
+    private static let hidden: Tones = (dynamic(0x393450, 0x393450), dynamic(0x252430, 0x252430), dynamic(0x38364B, 0x38364B), dynamic(0x4B4865, 0x4B4865), dynamic(0xA9A6B8, 0xA9A6B8))
 
     private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? color(dark) : color(light) })
@@ -104,6 +111,32 @@ struct PillButton: View {
 
     var body: some View {
         Button(action: action) { PillLabel(title: title, symbol: symbol, primary: primary) }.buttonStyle(Press(scale: 0.96))
+    }
+}
+
+/// Auswahl aus wenigen Einträgen. Der Knopf zeigt, was gerade gilt.
+struct Choice<Value: Hashable>: View {
+    var title: String
+    @Binding var selection: Value
+    var entries: [(value: Value, name: String)]
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) { ForEach(entries, id: \.value) { Text(verbatim: $0.name).tag($0.value) } }
+        } label: {
+            HStack(spacing: Space.xs) {
+                Text(verbatim: entries.first { $0.value == selection }?.name ?? "").lineLimit(1).contentTransition(.opacity)
+                Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(Color.muted)
+            }
+            .font(.subheadline)
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, Space.m)
+            .frame(minHeight: Size.touch)
+            .background(Color.raised, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+        }
+        .buttonStyle(Press(scale: 0.96))
+        .accessibilityLabel(title)
+        .accessibilityValue(entries.first { $0.value == selection }?.name ?? "")
     }
 }
 

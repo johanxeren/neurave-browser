@@ -5,6 +5,8 @@ struct Notice: Identifiable, Equatable {
     let id = UUID()
     var text: String
     var tab: BrowserTab.ID?
+    /// Der Hinweis führt zur Liste der Downloads.
+    var isDownload = false
 }
 
 @MainActor @Observable
@@ -14,6 +16,9 @@ final class Browser {
     private(set) var bookmarks: [Bookmark] = []
     private(set) var visits: [String: Visit] = [:]
     private(set) var notice: Notice?
+    /// Zuletzt geschlossene Tabs, der jüngste am Ende. Private kommen hier nie an.
+    private(set) var closed: [SavedTab] = []
+    var wishes: [String: Wish] = [:]
     var preferences = Preferences() {
         didSet {
             guard preferences != oldValue else { return }
@@ -21,29 +26,39 @@ final class Browser {
             if preferences.adblock != oldValue.adblock || preferences.adsAllowed != oldValue.adsAllowed { tabs.forEach { $0.applyBlocker() } }
         }
     }
-    let downloads = Downloads()
+    let downloads: Downloads
 
+    /// Private Tabs teilen sich Cookies und Ausnahmen. Beides verschwindet mit dem letzten von ihnen.
+    @ObservationIgnored private var hidden: MediaFetcher?
+    private var hiddenRules = SiteRules()
     @ObservationIgnored private let file: URL
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var hiding: Task<Void, Never>?
 
     init(folder: URL = .applicationSupportDirectory, first: URL? = nil) {
         file = folder.appending(path: "browser.json")
+        downloads = Downloads(folder: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: file) {
             if let state = try? JSONDecoder().decode(SavedState.self, from: data) {
                 preferences = state.preferences
                 bookmarks = state.bookmarks
                 visits = Dictionary(state.visits.map { ($0.url, $0) }, uniquingKeysWith: { a, _ in a })
-                tabs = state.tabs.compactMap { saved in URL(string: saved.url).map { BrowserTab(browser: self, url: $0, title: saved.title) } }
+                // Angeheftete Tabs kommen immer wieder.
+                tabs = state.tabs.filter { $0.pinned == true || preferences.restoreSession }.compactMap { saved in
+                    guard let url = URL(string: saved.url) else { return nil }
+                    let tab = BrowserTab(browser: self, url: url, title: saved.title)
+                    tab.isPinned = saved.pinned == true
+                    return tab
+                }
                 activeID = tabs.indices.contains(state.active) ? tabs[state.active].id : tabs.first?.id
             } else {
                 // Beschädigte Datei aufheben statt überschreiben.
                 try? FileManager.default.moveItem(at: file, to: file.appendingPathExtension("defekt"))
             }
         }
-        downloads.onStart = { [weak self] in self?.notify("Download gestartet: \($0)") }
-        downloads.onEnd = { [weak self] in self?.notify($0) }
+        downloads.onStart = { [weak self] in self?.notify($0, isDownload: true) }
+        downloads.onEnd = { [weak self] in self?.notify($0, isDownload: true) }
         if let first { open(first) } else if tabs.isEmpty { newTab() } else { active?.shown() }
         Task { [weak self] in
             await ContentBlocker.shared.load()
@@ -56,26 +71,35 @@ final class Browser {
 
     // MARK: Tabs
 
+    private var pins: Int { tabs.filter(\.isPinned).count }
+    /// Platz direkt hinter einem Tab, aber nie zwischen den angehefteten.
+    private func place(behind id: BrowserTab.ID?) -> Int { max(pins, tabs.firstIndex { $0.id == id }.map { $0 + 1 } ?? tabs.count) }
+
     func newTab() {
-        if let homeURL { open(homeURL) } else {
-            let tab = BrowserTab(browser: self)
-            tabs.append(tab)
-            activeID = tab.id
-        }
+        insert(BrowserTab(browser: self, url: homeURL), behind: tabs.last?.id)
     }
 
-    func open(_ url: URL) {
-        let tab = BrowserTab(browser: self, url: url)
-        tabs.insert(tab, at: tabs.firstIndex { $0.id == activeID }.map { $0 + 1 } ?? tabs.count)
+    func newPrivateTab(_ url: URL? = nil) {
+        let fetcher = hidden ?? MediaFetcher(store: .nonPersistent(), isPrivate: true)
+        hidden = fetcher
+        insert(BrowserTab(browser: self, url: url, fetcher: fetcher), behind: url == nil ? tabs.last?.id : activeID)
+    }
+
+    /// Neue Tabs aus einem privaten bleiben privat.
+    func open(_ url: URL, from parent: BrowserTab? = nil) {
+        insert(BrowserTab(browser: self, url: url, fetcher: parent?.fetcher), behind: parent?.id ?? activeID)
+    }
+
+    private func insert(_ tab: BrowserTab, behind id: BrowserTab.ID?) {
+        tabs.insert(tab, at: place(behind: id))
         activate(tab)
     }
 
     /// Neues Fenster einer Seite: WebKit lädt es selbst und verlangt genau diese Konfiguration.
     func adopt(_ configuration: WKWebViewConfiguration, after parent: BrowserTab) -> WKWebView? {
-        let tab = BrowserTab(browser: self)
+        let tab = BrowserTab(browser: self, fetcher: parent.fetcher)
         tab.wake(with: configuration)
-        tabs.insert(tab, at: (tabs.firstIndex { $0.id == parent.id } ?? tabs.count - 1) + 1)
-        activate(tab)
+        insert(tab, behind: parent.id)
         return tab.webView
     }
 
@@ -88,16 +112,49 @@ final class Browser {
 
     func close(_ tab: BrowserTab) {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
-        tab.close()
+        retire(tab)
         tabs.remove(at: index)
+        forgetHidden()
         if tabs.isEmpty { newTab() } else if activeID == tab.id { activate(tabs[min(index, tabs.count - 1)]) }
         save()
     }
 
-    func closeAll() {
-        tabs.forEach { $0.close() }
-        tabs = []
-        newTab()
+    /// Angeheftete Tabs und auf Wunsch einer bleiben.
+    func closeAll(except kept: BrowserTab? = nil) {
+        let gone = tabs.filter { !$0.isPinned && $0.id != kept?.id }
+        gone.forEach(retire)
+        tabs.removeAll { tab in gone.contains { $0.id == tab.id } }
+        forgetHidden()
+        if tabs.isEmpty { newTab() } else if active == nil { activate(kept ?? tabs[0]) }
+        save()
+    }
+
+    private func retire(_ tab: BrowserTab) {
+        if !tab.isPrivate, let url = tab.url { closed = closed.suffix(24) + [SavedTab(url: url.absoluteString, title: tab.title)] }
+        tab.close()
+    }
+
+    private func forgetHidden() {
+        guard !tabs.contains(where: \.isPrivate) else { return }
+        hidden = nil
+        hiddenRules = SiteRules()
+    }
+
+    func reopen() {
+        guard let last = closed.popLast(), let url = URL(string: last.url) else { return }
+        insert(BrowserTab(browser: self, url: url, title: last.title), behind: activeID)
+    }
+
+    func duplicate(_ tab: BrowserTab) {
+        insert(BrowserTab(browser: self, url: tab.url, title: tab.title, fetcher: tab.fetcher), behind: tab.id)
+    }
+
+    func pin(_ tab: BrowserTab) {
+        guard !tab.isPrivate, let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        tabs.remove(at: index)
+        tab.isPinned.toggle()
+        // Angeheftete stehen vorn, ein gelöster Tab direkt dahinter.
+        tabs.insert(tab, at: pins)
         save()
     }
 
@@ -108,9 +165,9 @@ final class Browser {
 
     // MARK: Hinweise
 
-    func notify(_ text: String, for tab: BrowserTab? = nil) {
+    func notify(_ text: String, for tab: BrowserTab? = nil, isDownload: Bool = false) {
         hiding?.cancel()
-        notice = Notice(text: text, tab: tab?.id)
+        notice = Notice(text: text, tab: tab?.id, isDownload: isDownload)
         hiding = Task { [weak self] in
             try? await Task.sleep(for: .seconds(tab == nil ? 3.5 : 6))
             if !Task.isCancelled { self?.notice = nil }
@@ -172,14 +229,31 @@ final class Browser {
 
     // MARK: Seite und Daten
 
-    func toggleAds(on url: URL?) {
-        let host = Sites.host(url)
-        if preferences.adsAllowed.remove(host) == nil { preferences.adsAllowed.insert(host) }
-        active?.reload()
+    func allowsAds(on url: URL?, in tab: BrowserTab) -> Bool { preferences.adsAllowed.contains(Sites.host(url)) != (tab.isPrivate && hiddenRules.ads.contains(Sites.host(url))) }
+    func allowsPopups(on url: URL?, in tab: BrowserTab) -> Bool { preferences.popupsAllowed.contains(Sites.host(url)) != (tab.isPrivate && hiddenRules.popups.contains(Sites.host(url))) }
+
+    /// In privaten Tabs gilt das Umschalten nur, bis sie geschlossen sind.
+    func toggleAds(in tab: BrowserTab) {
+        let host = Sites.host(tab.url)
+        if tab.isPrivate { hiddenRules.ads.formSymmetricDifference([host]) } else { preferences.adsAllowed.formSymmetricDifference([host]) }
+        tab.applyBlocker()
+        tab.reload()
     }
-    func togglePopups(on url: URL?) {
-        let host = Sites.host(url)
-        if preferences.popupsAllowed.remove(host) == nil { preferences.popupsAllowed.insert(host) }
+    func togglePopups(in tab: BrowserTab) {
+        let host = Sites.host(tab.url)
+        if tab.isPrivate { hiddenRules.popups.formSymmetricDifference([host]) } else { preferences.popupsAllowed.formSymmetricDifference([host]) }
+    }
+
+    static let zoomSteps = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+    func zoom(on url: URL?, in tab: BrowserTab) -> Double { (tab.isPrivate ? hiddenRules.zoom : preferences.zoom)[Sites.host(url)] ?? 1 }
+    /// by: 1 größer, -1 kleiner, 0 zurück auf 100 %. Gilt für alle Tabs mit dieser Seite.
+    func zoom(_ tab: BrowserTab, by step: Int) {
+        let host = Sites.host(tab.url)
+        guard !host.isEmpty else { return }
+        let new = step == 0 ? 1 : step > 0 ? Self.zoomSteps.first { $0 > tab.zoom + 0.01 } ?? 3 : Self.zoomSteps.last { $0 < tab.zoom - 0.01 } ?? 0.5
+        let stored = new == 1 ? nil : new
+        if tab.isPrivate { hiddenRules.zoom[host] = stored } else { preferences.zoom[host] = stored }
+        tabs.forEach { $0.applyZoom() }
     }
     func clearWebsiteData() async {
         await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
@@ -196,8 +270,8 @@ final class Browser {
     func saveNow() {
         saving?.cancel()
         saving = nil
-        let open = tabs.filter { $0.url != nil }
-        let state = SavedState(preferences: preferences, bookmarks: bookmarks, visits: Array(visits.values), tabs: open.map { SavedTab(url: $0.url!.absoluteString, title: $0.title) },
+        let open = tabs.filter { $0.url != nil && !$0.isPrivate }
+        let state = SavedState(preferences: preferences, bookmarks: bookmarks, visits: Array(visits.values), tabs: open.map { SavedTab(url: $0.url!.absoluteString, title: $0.title, pinned: $0.isPinned ? true : nil) },
                                active: open.firstIndex { $0.id == activeID } ?? 0)
         if let data = try? JSONEncoder().encode(state) { try? data.write(to: file, options: .atomic) }
     }

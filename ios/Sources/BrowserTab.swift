@@ -6,6 +6,11 @@ import WebKit
 @MainActor @Observable
 final class BrowserTab: NSObject, Identifiable {
     let id = UUID()
+    /// Lädt mit den Cookies dieses Tabs. Private Tabs haben einen eigenen.
+    let fetcher: MediaFetcher
+    var isPrivate: Bool { fetcher.isPrivate }
+    var isPinned = false
+    private(set) var zoom = 1.0
     private(set) var url: URL?
     private(set) var title = ""
     private(set) var progress = 0.0
@@ -34,24 +39,26 @@ final class BrowserTab: NSObject, Identifiable {
     static let desktopAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
     private static let script = MediaCore.resource("detect.js")
 
-    init(browser: Browser, url: URL? = nil, title: String = "") {
+    init(browser: Browser, url: URL? = nil, title: String = "", fetcher: MediaFetcher? = nil) {
+        self.fetcher = fetcher ?? .shared
         super.init()
         self.browser = browser
         self.url = url
         self.title = title
     }
 
-    var name: String { !title.isEmpty ? title : url == nil ? "Neuer Tab" : Sites.label(url) }
+    var name: String { !title.isEmpty ? title : url == nil ? isPrivate ? "Privater Tab" : "Neuer Tab" : Sites.label(url) }
     var isProtected: Bool { protects(url) }
     private func protects(_ target: URL?) -> Bool {
-        guard let preferences = browser?.preferences else { return false }
-        return preferences.adblock && !preferences.adsAllowed.contains(Sites.host(target))
+        guard let browser else { return false }
+        return browser.preferences.adblock && !browser.allowsAds(on: target, in: self)
     }
 
     // MARK: Webansicht
 
-    static func configuration() -> WKWebViewConfiguration {
+    static func configuration(_ store: WKWebsiteDataStore) -> WKWebViewConfiguration {
         let c = WKWebViewConfiguration()
+        c.websiteDataStore = store
         c.allowsInlineMediaPlayback = true
         c.allowsPictureInPictureMediaPlayback = true
         c.preferences.isElementFullscreenEnabled = true
@@ -64,7 +71,7 @@ final class BrowserTab: NSObject, Identifiable {
     /// Erzeugt die Ansicht erst, wenn der Tab gebraucht wird. Neue Fenster bringen ihre Konfiguration mit.
     func wake(with configuration: WKWebViewConfiguration? = nil) {
         guard webView == nil else { return }
-        let configuration = configuration ?? Self.configuration()
+        let configuration = configuration ?? Self.configuration(fetcher.store)
         let content = WKUserContentController()
         content.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
         content.add(MessageRelay(tab: self), contentWorld: .page, name: "neurave")
@@ -89,6 +96,7 @@ final class BrowserTab: NSObject, Identifiable {
         web.publisher(for: \.canGoBack).sink { [weak self] in self?.canGoBack = $0 }.store(in: &watchers)
         web.publisher(for: \.canGoForward).sink { [weak self] in self?.canGoForward = $0 }.store(in: &watchers)
         applyBlocker()
+        applyZoom()
         if let url { load(url) }
     }
 
@@ -121,6 +129,12 @@ final class BrowserTab: NSObject, Identifiable {
         if wanted { for list in lists { content.add(list) } }
     }
 
+    /// Zoom gilt je Seite und übersteht jedes Laden.
+    func applyZoom() {
+        zoom = browser?.zoom(on: url, in: self) ?? 1
+        if let webView, abs(webView.pageZoom - CGFloat(zoom)) > 0.004 { webView.pageZoom = CGFloat(zoom) }
+    }
+
     func takeSnapshot() async {
         guard let webView, webView.window != nil, url != nil else { return }
         let configuration = WKSnapshotConfiguration()
@@ -139,12 +153,13 @@ final class BrowserTab: NSObject, Identifiable {
     private func titleChanged(_ new: String) {
         guard new != title, !(new.isEmpty && isLoading) else { return }
         title = new
-        if let url { browser?.retitle(url, new) }
+        if let url, !isPrivate { browser?.retitle(url, new) }
     }
 
     private func urlChanged(_ new: URL) {
         guard new != url else { return }
         url = new
+        applyZoom()
         browser?.save()
     }
 
@@ -186,7 +201,7 @@ final class BrowserTab: NSObject, Identifiable {
             try? await Task.sleep(for: .seconds(1.5))
             guard let self, generation == current, collector.needsManifest(text), let link = URL(string: text) else { return }
             let frame = collector.list().first { $0.url == text }?.frame ?? ""
-            guard let found = await MediaFetcher.manifest(link, headers: MediaFetcher.headers(frame: frame, media: link), agent: await agent()), generation == current else { return }
+            guard let found = await fetcher.manifest(link, headers: MediaFetcher.headers(frame: frame, media: link), agent: await agent()), generation == current else { return }
             if collector.add(["url": text, "finalUrl": found.address, "mime": found.mime, "body": found.body, "source": "network"]) { showVideos() }
         }
     }
@@ -209,7 +224,7 @@ final class BrowserTab: NSObject, Identifiable {
     func openBlocked() {
         guard let blocked else { return }
         self.blocked = nil
-        browser?.open(blocked)
+        browser?.open(blocked, from: self)
     }
 }
 
@@ -251,15 +266,16 @@ extension BrowserTab: WKNavigationDelegate {
         return !navigationResponse.canShowMIMEType || disposition.lowercased().hasPrefix("attachment") ? .download : .allow
     }
 
-    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { browser?.downloads.start(download) }
-    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { browser?.downloads.start(download) }
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { browser?.downloads.start(download, from: fetcher) }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { browser?.downloads.start(download, from: fetcher) }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         requested = nil
         failure = nil
         webView.isOpaque = true
         resetVideos()
-        if let current = webView.url, Sites.isWeb(current) { browser?.visited(current) }
+        applyZoom()
+        if let current = webView.url, Sites.isWeb(current), !isPrivate { browser?.visited(current) }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { titleChanged(webView.title ?? "") }
@@ -301,7 +317,7 @@ extension BrowserTab: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let browser, let target = navigationAction.request.url else { return nil }
         let intended = isIntended(target), web = Sites.isWeb(target)
-        let always = browser.preferences.popupsAllowed.contains(Sites.host(url))
+        let always = browser.allowsPopups(on: url, in: self)
         var allowed = always || web && (intended || Sites.login.contains(Sites.host(target)) || Sites.site(target) == Sites.site(url))
         if allowed, !always, !intended, isProtected, ContentBlocker.shared.isAd(target) { allowed = false }
         guard allowed else {
@@ -313,6 +329,16 @@ extension BrowserTab: WKUIDelegate {
     }
 
     func webViewDidClose(_ webView: WKWebView) { browser?.close(self) }
+
+    /// Langes Drücken auf einen Link. Die Einträge von iOS bleiben darunter stehen.
+    func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
+        guard let link = elementInfo.linkURL, Sites.isWeb(link) else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] known in
+            var own = [UIAction(title: "In neuem Tab öffnen", image: UIImage(systemName: "plus.square.on.square")) { _ in if let self { self.browser?.open(link, from: self) } }]
+            if self?.isPrivate == false { own.append(UIAction(title: "Privat öffnen", image: UIImage(systemName: "eye.slash")) { _ in self?.browser?.newPrivateTab(link) }) }
+            return UIMenu(children: [UIMenu(options: .displayInline, children: own)] + known)
+        }
+    }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
         _ = await Dialog.ask(title: Sites.label(webView.url), message: message, confirm: "OK", cancel: nil)

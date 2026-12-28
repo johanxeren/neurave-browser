@@ -191,7 +191,7 @@ function unwrap(bytes) {
 
 /**
  * type: hls, dash oder file (eine Datei, die load in Teilen liefert).
- * format: mp4 (Vorgabe), mkv, m4a, mp3 oder wav. mp3 braucht einen angemeldeten Encoder, siehe save.worker.js.
+ * format: mp4 (Vorgabe), mkv, m4a, mp3 oder wav. mp3 braucht einen angemeldeten Encoder, siehe save.web.js.
  * audio: Name der Tonspur, wie ihn media.js meldet (NAME oder Sprache). Ohne Angabe die Standardspur.
  * title: Titel in den Angaben der Datei.
  * load(url, [von, bis]?, signal, keep) liefert { status, bytes, url, total }. keep: Videodaten, die sich zum Fortsetzen aufheben lassen.

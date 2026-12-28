@@ -1,61 +1,51 @@
 import Combine
 import Foundation
 
-/// Lädt eine einzelne Videodatei in Stücken. Nach einer Pause oder einem Abbruch geht es am Ende der Teildatei weiter.
+/// Lädt eine einzelne Datei in Stücken. Nach einer Pause, einem Abbruch oder einem Neustart geht es am Ende der Teildatei weiter.
 @MainActor
-final class FileSaver {
+struct FileSaver {
     private static let piece = 4 << 20
-    private let video: Video
-    private let agent: String
-    private let file: URL
-    private var size = 0
+    let url: URL
+    let frame: String
+    let agent: String
+    let file: URL
+    let fetcher: MediaFetcher
+    /// Geladene Bytes und, sobald der Server sie nennt, die Gesamtgröße.
+    let report: @MainActor (Int, Int?) -> Void
+
     /// Kennung der Datei beim Server. Liefert er inzwischen eine andere, beginnt der Download von vorn.
-    private var tag: String?
+    private var tag: URL { file.appendingPathExtension("kennung") }
+    private var size: Int { (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0 }
 
-    init(video: Video, agent: String, file: URL) {
-        self.video = video
-        self.agent = agent
-        self.file = file
-    }
-
-    func run(progress: @escaping @MainActor (Double) -> Void) async throws {
-        guard let url = URL(string: video.url) else { throw SaveFailure.format }
-        var failures = 0
-        while true {
-            do {
-                if try await next(url, progress) { return }
-                failures = 0
-            } catch SaveFailure.network where failures < 8 {
-                failures += 1
-                try await Task.sleep(for: .seconds(min(30, 1 << failures)))
-            }
-        }
-    }
+    func run() async throws { while try await !next() {} }
 
     /// Holt das nächste Stück und meldet, ob die Datei damit vollständig ist.
-    private func next(_ url: URL, _ progress: @escaping @MainActor (Double) -> Void) async throws -> Bool {
+    private func next() async throws -> Bool {
+        try Task.checkCancellation()
         let had = size
-        var headers = MediaFetcher.headers(frame: video.frame, media: url)
+        var headers = MediaFetcher.headers(frame: frame, media: url)
         headers["Accept-Encoding"] = "identity"
         headers["Range"] = "bytes=\(had)-\(had + Self.piece - 1)"
-        if had > 0 { headers["If-Range"] = tag }
-        let request = await MediaFetcher.request(url, headers: headers, agent: agent)
-        let watcher = DownloadProgress { part, response in
-            if response.statusCode == 200 { progress(part) }
-            else if let total = Self.total(response) { progress((Double(had) + part * Double(min(Self.piece, total - had))) / Double(total)) }
+        if had > 0 { headers["If-Range"] = try? String(contentsOf: tag, encoding: .utf8) }
+        let request = await fetcher.request(url, headers: headers, agent: agent)
+        let watcher = DownloadProgress { [report] count, response in
+            if response.statusCode == 200 { report(count, response.expectedContentLength > 0 ? Int(response.expectedContentLength) : nil) }
+            else if response.statusCode == 206 { report(had + count, Self.total(response)) }
         }
-        guard let (loaded, answer) = try? await MediaFetcher.transfers.download(for: request, delegate: watcher), let response = answer as? HTTPURLResponse else {
+        guard let (loaded, answer) = try? await fetcher.transfers.download(for: request, delegate: watcher), let response = answer as? HTTPURLResponse else {
             try Task.checkCancellation()
             throw SaveFailure.network
         }
         defer { try? FileManager.default.removeItem(at: loaded) }
         switch response.statusCode {
         case 206:
-            let count = try append(loaded)
-            tag = [response.value(forHTTPHeaderField: "ETag"), response.value(forHTTPHeaderField: "Last-Modified")].compactMap { $0 }.first { !$0.hasPrefix("W/") }
+            let count = try await Self.append(loaded, to: file, at: had)
+            let known = [response.value(forHTTPHeaderField: "ETag"), response.value(forHTTPHeaderField: "Last-Modified")].compactMap { $0 }.first { !$0.hasPrefix("W/") }
+            try? known?.write(to: tag, atomically: true, encoding: .utf8)
+            report(had + count, Self.total(response))
             if let total = Self.total(response) {
-                if size < total, count == 0 { throw SaveFailure.network }
-                return size >= total
+                if had + count < total, count == 0 { throw SaveFailure.network }
+                return had + count >= total
             }
             return count < Self.piece
         case 200:
@@ -64,6 +54,7 @@ final class FileSaver {
                 try? FileManager.default.removeItem(at: file)
                 try FileManager.default.moveItem(at: loaded, to: file)
             } catch { throw SaveFailure.disk }
+            report(size, size)
             return true
         case 416 where had > 0: return true
         case 408, 429, 500...: throw SaveFailure.network
@@ -71,16 +62,16 @@ final class FileSaver {
         }
     }
 
-    private func append(_ piece: URL) throws -> Int {
+    /// Schreiben dauert bei großen Stücken mehrere Bilder lang, also nicht auf dem Hauptthread.
+    private nonisolated static func append(_ piece: URL, to file: URL, at end: Int) async throws -> Int {
         do {
             let data = try Data(contentsOf: piece, options: .mappedIfSafe)
-            if size == 0 { try data.write(to: file) } else {
+            if end == 0 { try data.write(to: file) } else {
                 let handle = try FileHandle(forWritingTo: file)
                 defer { try? handle.close() }
-                try handle.seek(toOffset: UInt64(size))
+                try handle.seek(toOffset: UInt64(end))
                 try handle.write(contentsOf: data)
             }
-            size += data.count
             return data.count
         } catch { throw SaveFailure.disk }
     }
@@ -90,15 +81,15 @@ final class FileSaver {
     }
 }
 
-/// Meldet, wie weit eine Übertragung ist, sobald der Server geantwortet hat.
+/// Meldet, wie viel eine Übertragung schon geladen hat, sobald der Server geantwortet hat.
 final class DownloadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    private let report: @MainActor (Double, HTTPURLResponse) -> Void
+    private let report: @MainActor (Int, HTTPURLResponse) -> Void
     private var watcher: AnyCancellable?
-    init(report: @escaping @MainActor (Double, HTTPURLResponse) -> Void) { self.report = report }
+    init(report: @escaping @MainActor (Int, HTTPURLResponse) -> Void) { self.report = report }
     func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
         let report = report
-        watcher = task.progress.publisher(for: \.fractionCompleted).receive(on: DispatchQueue.main).sink { [weak task] part in
-            MainActor.assumeIsolated { if let response = task?.response as? HTTPURLResponse { report(part, response) } }
+        watcher = task.publisher(for: \.countOfBytesReceived).receive(on: DispatchQueue.main).sink { [weak task] count in
+            MainActor.assumeIsolated { if count > 0, let response = task?.response as? HTTPURLResponse { report(Int(count), response) } }
         }
     }
 }

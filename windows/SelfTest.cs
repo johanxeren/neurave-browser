@@ -100,7 +100,7 @@ internal static class SelfTest
     }
 
     /// <summary>Schreibt mit, was wann geschah und wie flüssig das Programm dabei blieb. Bleibt die Oberfläche stehen, beendet der Wächter den Test.</summary>
-    sealed class Log : IDisposable
+    sealed class Log : IDisposable, IMessageFilter
     {
         const int Patience = 60_000;
         readonly StreamWriter file;
@@ -120,7 +120,11 @@ internal static class SelfTest
         {
             file = new(path) { AutoFlush = true };
             timer = new(_ => Tick(), null, 1000, 1000);
+            Application.AddMessageFilter(this);
         }
+
+        /// <summary>Zählt, welche Windows-Nachrichten den Hauptthread beschäftigen.</summary>
+        public bool PreFilterMessage(ref Message m) { counts.AddOrUpdate($"Nachricht {m.Msg:x}", 1, (_, n) => n + 1); return false; }
 
         public void Line(string text) { lock (file) file.WriteLine($"{clock.Elapsed.TotalSeconds,7:0.0} s  {text}"); }
 
@@ -144,7 +148,7 @@ internal static class SelfTest
                 using var process = System.Diagnostics.Process.GetCurrentProcess();
                 var now = process.Threads.Cast<System.Diagnostics.ProcessThread>().FirstOrDefault(t => t.Id == main)?.TotalProcessorTime ?? default;
                 var delay = waiting ? clock.ElapsedMilliseconds - asked : slowest;
-                var seen = string.Join(", ", counts.OrderByDescending(c => c.Value).Take(8).Select(c => $"{c.Key} {c.Value}"));
+                var seen = string.Join(", ", counts.OrderByDescending(c => c.Value).Take(10).Select(c => $"{c.Key} {c.Value}"));
                 counts.Clear();
                 Line($"    Antwort nach {delay} ms, Rechenzeit {(now - busy).TotalMilliseconds:0} ms, {seen}");
                 busy = now;
@@ -161,7 +165,7 @@ internal static class SelfTest
             finally { Monitor.Exit(timer); }
         }
 
-        public void Dispose() { timer.Dispose(); lock (file) file.Dispose(); }
+        public void Dispose() { Application.RemoveMessageFilter(this); timer.Dispose(); lock (file) file.Dispose(); }
     }
 
     static async Task Steps(MainForm form, int port, List<JsonObject> sent, Action<string> trace, string pictures, Func<string, Func<Task<bool>>, Task> check)

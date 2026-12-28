@@ -17,6 +17,7 @@ struct TabOverview: View {
                             } close: {
                                 withAnimation(.smoothMove) { browser.close(tab) }
                             }
+                            .contextMenu { menu(for: tab) }
                             .transition(.scale(scale: 0.8).combined(with: .opacity))
                         }
                     }
@@ -31,6 +32,10 @@ struct TabOverview: View {
                 }
                 .foregroundStyle(Color.muted)
                 .frame(maxWidth: .infinity, minHeight: Size.touch, alignment: .leading)
+                BarButton(symbol: "eye.slash", label: "Neuer privater Tab") {
+                    browser.newPrivateTab()
+                    ui.setTabs(false, from: nil)
+                }
                 Button {
                     browser.newTab()
                     ui.setTabs(false, from: nil)
@@ -40,6 +45,12 @@ struct TabOverview: View {
                 }
                 .buttonStyle(Press())
                 .accessibilityLabel("Neuer Tab")
+                BarButton(symbol: "arrow.uturn.backward", label: "Geschlossenen Tab öffnen") {
+                    browser.reopen()
+                    ui.setTabs(false, from: nil)
+                }
+                .disabled(browser.closed.isEmpty)
+                .opacity(browser.closed.isEmpty ? 0.35 : 1)
                 Button("Fertig") { ui.setTabs(false, from: browser.active?.url == nil ? nil : browser.active?.snapshot) }
                     .fontWeight(.semibold)
                     .foregroundStyle(Color.brand)
@@ -50,6 +61,15 @@ struct TabOverview: View {
             .frame(height: Size.bar)
         }
         .background(Color.strip.ignoresSafeArea())
+    }
+
+    @ViewBuilder private func menu(for tab: BrowserTab) -> some View {
+        if !tab.isPrivate { Button(tab.isPinned ? "Lösen" : "Anheften", systemImage: tab.isPinned ? "pin.slash" : "pin") { withAnimation(.smoothMove) { browser.pin(tab) } } }
+        Button("Duplizieren", systemImage: "plus.square.on.square") { withAnimation(.smoothMove) { browser.duplicate(tab) } }
+        if browser.tabs.contains(where: { $0.id != tab.id && !$0.isPinned }) {
+            Button("Andere schließen", systemImage: "xmark.square") { withAnimation(.smoothMove) { browser.closeAll(except: tab) } }
+        }
+        Button("Schließen", systemImage: "xmark", role: .destructive) { withAnimation(.smoothMove) { browser.close(tab) } }
     }
 }
 
@@ -77,9 +97,14 @@ struct TabCard: View {
                     .overlay(RoundedRectangle(cornerRadius: Radius.surface, style: .continuous).strokeBorder(isActive ? Color.brand : Color.line, lineWidth: isActive ? 2 : 1))
             }
             .buttonStyle(Press(scale: 0.96))
-            .accessibilityLabel(tab.name)
+            .accessibilityLabel(tab.name + (tab.isPinned ? ", angeheftet" : tab.isPrivate ? ", privat" : ""))
             HStack(spacing: 0) {
-                Text(tab.name).font(.footnote).foregroundStyle(isActive ? Color.ink : Color.muted).lineLimit(1).padding(.leading, Space.s).accessibilityHidden(true)
+                HStack(spacing: Space.xs) {
+                    if tab.isPinned || tab.isPrivate { Image(systemName: tab.isPrivate ? "eye.slash" : "pin.fill").font(.caption2).foregroundStyle(Color.brand) }
+                    Text(tab.name).font(.footnote).italic(tab.isPrivate).foregroundStyle(isActive ? Color.ink : Color.muted).lineLimit(1)
+                }
+                .padding(.leading, Space.s)
+                .accessibilityHidden(true)
                 Spacer(minLength: 0)
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.muted).frame(width: Size.touch, height: Size.touch) }
                     .buttonStyle(Press())

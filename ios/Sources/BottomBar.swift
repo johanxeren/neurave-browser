@@ -28,9 +28,12 @@ struct BottomBar: View {
             .accessibilityLabel("Tabs, \(browser.tabs.count) offen")
             .contextMenu {
                 Button("Neuer Tab", systemImage: "plus") { browser.newTab() }
+                Button("Neuer privater Tab", systemImage: "eye.slash") { browser.newPrivateTab() }
+                if !browser.closed.isEmpty { Button("Geschlossenen Tab öffnen", systemImage: "arrow.uturn.backward") { browser.reopen() } }
                 if let tab { Button("Tab schließen", systemImage: "xmark", role: .destructive) { browser.close(tab) } }
             }
-            BarButton(symbol: "line.2.horizontal", label: "Menü") { ui.sheet = .menu }
+            BarButton(symbol: "line.2.horizontal", label: browser.downloads.overall.map { "Menü, Downloads zu \(Int($0 * 100)) Prozent fertig" } ?? "Menü") { ui.sheet = .menu }
+                .background { DownloadRing() }
         }
         .padding(.horizontal, Space.s)
         .frame(height: Size.bar)
@@ -49,6 +52,7 @@ struct BottomBar: View {
         HStack(spacing: 0) {
             Button { ui.isEditing = true } label: {
                 HStack(spacing: Space.s) {
+                    if tab?.isPrivate == true { Image(systemName: "eye.slash").font(.caption).foregroundStyle(Color.brand).accessibilityLabel("Privater Tab") }
                     if tab?.url?.scheme == "http" { Image(systemName: "lock.open").font(.caption).foregroundStyle(Color.muted).accessibilityLabel("Nicht verschlüsselt") }
                     Text(tab?.url == nil ? "Suchen oder Adresse" : Sites.label(tab?.url))
                         .font(.subheadline)
@@ -113,6 +117,28 @@ struct BarButton: View {
         }
         .buttonStyle(Press())
         .accessibilityLabel(label)
+    }
+}
+
+/// Fortschritt aller laufenden Downloads als Ring um das Menü.
+private struct DownloadRing: View {
+    @Environment(Browser.self) private var browser
+
+    var body: some View {
+        let part = browser.downloads.overall
+        ZStack {
+            if let part {
+                ZStack {
+                    Circle().stroke(Color.line, lineWidth: 2)
+                    Circle().trim(from: 0, to: CGFloat(max(0.03, part))).stroke(Color.brand, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90))
+                }
+                .frame(width: 34, height: 34)
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.5), value: part)
+        .animation(.pop, value: part == nil)
+        .accessibilityHidden(true)
     }
 }
 
