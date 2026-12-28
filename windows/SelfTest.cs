@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -19,18 +21,25 @@ internal static class SelfTest
         using var server = new Server();
         var results = new JsonObject();
         var failed = 0;
+        using var log = new Log(Path.ChangeExtension(Path.GetFullPath(report), ".ablauf.txt"));
+        // Nach jedem Schritt, damit auch nach einem Hänger feststeht, wie weit der Test kam.
+        void Write() => File.WriteAllText(report, results.ToJsonString(new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
         async Task Check(string name, Func<Task<bool>> test)
         {
             var ok = false;
             string? error = null;
+            log.Step = name;
             try { for (var i = 0; i < 80 && !(ok = await test()); i++) await Task.Delay(100); }
             catch (Exception e) { error = e.Message; }
             results[name] = ok ? "ok" : "FEHLER" + (error == null ? "" : ": " + error);
             if (!ok) failed++;
+            log.Line(name + ": " + results[name]);
+            Write();
         }
         MainForm Start()
         {
             var form = new MainForm(null, folder);
+            log.Watch(form);
             form.Data.Settings.AllowLocal = true;
             form.Data.Settings.SecureDns = false;
             form.Data.Settings.StartPage = "own";
@@ -49,7 +58,7 @@ internal static class SelfTest
             {
                 try
                 {
-                    await Steps(form, server.Port, sent, trace, pictures, Check);
+                    await Steps(form, server.Port, sent, line => { trace.Add(line); log.Line(line); }, pictures, Check);
                     form.Data.Settings.AllowLocal = true;
                     form.Saved!.SaveVideo($"http://selbsttest.example:{server.Port}/langsam.mp4", "file", "Neustart", 0, "", "", new("", "", ""), false);
                     await Check("Download läuft beim Schließen", () => Task.FromResult(File.Exists(late + ".teil") && new FileInfo(late + ".teil").Length > 0 && !File.Exists(late)));
@@ -73,23 +82,89 @@ internal static class SelfTest
             Application.Run(form);
         }
         results["Fehler"] = failed;
-        File.WriteAllText(report, results.ToJsonString(new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        Write();
         // WebView2 gibt sein Profil erst kurz nach dem Schließen frei.
         for (var i = 0; i < 20 && Directory.Exists(folder); i++)
             try { Directory.Delete(folder, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(500); }
         return failed;
     }
 
-    [System.Runtime.InteropServices.DllImport("gdi32.dll")]
-    static extern int GetDeviceCaps(IntPtr device, int index);
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateDC(string? driver, string device, string? port, IntPtr mode);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr device);
+    [DllImport("gdi32.dll")] static extern int GetDeviceCaps(IntPtr device, int index);
+    /// <summary>Bildrate des Monitors, auf dem das Fenster liegt. Mehrere Monitore laufen oft verschieden schnell.</summary>
     static int RefreshRate(Control control)
     {
-        using var g = control.CreateGraphics();
-        var device = g.GetHdc();
-        try { return Math.Max(30, GetDeviceCaps(device, 116)); } finally { g.ReleaseHdc(device); }
+        var device = CreateDC(null, Screen.FromControl(control).DeviceName, null, IntPtr.Zero);
+        try { return Math.Max(30, GetDeviceCaps(device, 116)); } finally { DeleteDC(device); }
     }
 
-    static async Task Steps(MainForm form, int port, List<JsonObject> sent, JsonArray trace, string pictures, Func<string, Func<Task<bool>>, Task> check)
+    /// <summary>Schreibt mit, was wann geschah und wie flüssig das Programm dabei blieb. Bleibt die Oberfläche stehen, beendet der Wächter den Test.</summary>
+    sealed class Log : IDisposable
+    {
+        const int Patience = 60_000;
+        readonly StreamWriter file;
+        readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        readonly System.Threading.Timer timer;
+        readonly ConcurrentDictionary<string, int> counts = new();
+        readonly int main = (int)GetCurrentThreadId();
+        Control? control;
+        long asked, slowest;
+        bool waiting;
+        TimeSpan busy;
+        public string Step = "Start";
+
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+
+        public Log(string path)
+        {
+            file = new(path) { AutoFlush = true };
+            timer = new(_ => Tick(), null, 1000, 1000);
+        }
+
+        public void Line(string text) { lock (file) file.WriteLine($"{clock.Elapsed.TotalSeconds,7:0.0} s  {text}"); }
+
+        public void Watch(MainForm form)
+        {
+            void Count(string what) => counts.AddOrUpdate(what, 1, (_, n) => n + 1);
+            form.Ui.Sent += m => Count("an " + m["type"]);
+            form.Ui.Message += m => Count("von " + m["cmd"]);
+            form.Activated += (_, _) => Count("Fenster vorn");
+            form.Deactivate += (_, _) => Count("Fenster hinten");
+            form.Ui.View.GotFocus += (_, _) => Count("Fokus Oberfläche");
+            form.Shown += (_, _) => control = form;
+            form.FormClosed += (_, _) => control = null;
+        }
+
+        void Tick()
+        {
+            if (!Monitor.TryEnter(timer)) return;
+            try
+            {
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                var now = process.Threads.Cast<System.Diagnostics.ProcessThread>().FirstOrDefault(t => t.Id == main)?.TotalProcessorTime ?? default;
+                var delay = waiting ? clock.ElapsedMilliseconds - asked : slowest;
+                var seen = string.Join(", ", counts.OrderByDescending(c => c.Value).Take(8).Select(c => $"{c.Key} {c.Value}"));
+                counts.Clear();
+                Line($"    Antwort nach {delay} ms, Rechenzeit {(now - busy).TotalMilliseconds:0} ms, {seen}");
+                busy = now;
+                if (waiting && delay > Patience)
+                {
+                    Line("Abbruch: Die Oberfläche steht seit " + delay / 1000 + " Sekunden, Schritt: " + Step);
+                    Environment.Exit(99);
+                }
+                if (waiting || control is not { IsHandleCreated: true } target) return;
+                (waiting, asked) = (true, clock.ElapsedMilliseconds);
+                try { target.BeginInvoke(() => (slowest, waiting) = (clock.ElapsedMilliseconds - asked, false)); }
+                catch (InvalidOperationException) { waiting = false; }
+            }
+            finally { Monitor.Exit(timer); }
+        }
+
+        public void Dispose() { timer.Dispose(); lock (file) file.Dispose(); }
+    }
+
+    static async Task Steps(MainForm form, int port, List<JsonObject> sent, Action<string> trace, string pictures, Func<string, Func<Task<bool>>, Task> check)
     {
         // Echte Domainnamen, weil allgemeine Ausblendregeln für reine IP-Adressen nicht gelten.
         string site = $"http://selbsttest.example:{port}/", other = $"http://rahmen.test:{port}/";
@@ -99,7 +174,7 @@ internal static class SelfTest
         await check("Oberfläche und Tab gestartet", () => Is(form.TabHost is { Active: not null }));
         await check("Werbefilter geladen", () => Is(form.Ui.EngineReady));
         var tabs = form.TabHost!;
-        tabs.Trace += line => trace.Add(line);
+        tabs.Trace += trace;
         async Task Picture(string name)
         {
             await Task.Delay(700);

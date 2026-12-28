@@ -126,6 +126,7 @@ internal sealed class Tabs : IDisposable
         var view = tab.View = new WebView2 { Visible = false, DefaultBackgroundColor = Color.White, Bounds = new(Point.Empty, area.Size) };
         view.GotFocus += (_, _) =>
         {
+            Trace?.Invoke("Fokus in der Seite" + (tab.Typing ? ", obwohl getippt wird" : ""));
             // Ein Klick in die Seite ist gewollt.
             if (tab == Active && tab.Typing) { if (MouseDown()) tab.TypingUntil = 0; else KeepTyping?.Invoke(); }
         };

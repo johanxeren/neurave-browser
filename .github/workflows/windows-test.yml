@@ -1,0 +1,47 @@
+# Startet das echte Programm auf einem Windows-Rechner von GitHub und lässt den Selbsttest laufen.
+name: Windows-Selbsttest
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['windows/**', 'shared/**', 'engine/**', '.github/workflows/windows-test.yml']
+concurrency:
+  group: windows-test
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  selbsttest:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: dotnet publish windows -c Release -r win-x64 --no-self-contained -o dist/klein -nologo -v q
+      - run: dotnet tool install --tool-path dist/tools dotnet-stack
+      - name: Selbsttest
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::AllScreens | Format-Table DeviceName, Bounds, Primary
+          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Format-List pv
+          New-Item -ItemType Directory -Force dist/bericht | Out-Null
+          $test = Start-Process dist/klein/NeuraveBrowser.exe -ArgumentList '--selbsttest', "$PWD/dist/bericht/bericht.json" -PassThru
+          $null = $test.Handle # sonst fehlt später der ExitCode
+          # Hängt der Test, zeigen die Aufrufstapel, wo.
+          if (-not $test.WaitForExit(150000)) {
+            1..3 | ForEach-Object { dist/tools/dotnet-stack report -p $test.Id | Out-File -Append dist/bericht/stapel.txt; Start-Sleep 2 }
+            $test.WaitForExit(90000) | Out-Null
+            if (-not $test.HasExited) { $test.Kill($true) }
+          }
+          Get-Content dist/bericht/bericht.ablauf.txt | Select-Object -Last 60
+          Get-Content dist/bericht/bericht.json
+          exit $test.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Bericht, path: dist/bericht }
