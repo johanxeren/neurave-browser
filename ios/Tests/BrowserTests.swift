@@ -282,10 +282,12 @@ final class BrowserTests: XCTestCase {
         await run("(location.href = '/leer')", in: tab)
         try await wait("Normale Weiterleitung") { tab.title == "Leer" }
         XCTAssertTrue(tab.videos.isEmpty, "Neue Seite, neue Liste")
+        XCTAssertTrue(tab.responds(to: Selector(("webView:contextMenuConfigurationForElement:completionHandler:"))), "Langes Drücken auf einen Link öffnet das eigene Menü")
         tab.webView?.goBack()
         try await wait("Zurück") { tab.title == "Mein Testfilm" }
+        let earlier = browser.downloads.items.count
         await run("(location.href = '/datei')", in: tab)
-        try await wait("Download fertig") { self.browser.downloads.items.first?.state == .done }
+        try await wait("Download fertig") { self.browser.downloads.items.count > earlier && self.browser.downloads.items.first?.state == .done }
         let file = try XCTUnwrap(browser.downloads.items.first?.file)
         XCTAssertEqual(try Data(contentsOf: file).count, 5000)
         try FileManager.default.removeItem(at: file)

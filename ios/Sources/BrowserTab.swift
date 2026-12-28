@@ -331,7 +331,7 @@ extension BrowserTab: WKUIDelegate {
     func webViewDidClose(_ webView: WKWebView) { browser?.close(self) }
 
     /// Langes Drücken auf einen Link. Die Einträge von iOS bleiben darunter stehen.
-    func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
+    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
         guard let link = elementInfo.linkURL, Sites.isWeb(link) else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] known in
             var own = [UIAction(title: "In neuem Tab öffnen", image: UIImage(systemName: "plus.square.on.square")) { _ in if let self { self.browser?.open(link, from: self) } }]

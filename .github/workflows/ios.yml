@@ -8,7 +8,7 @@ concurrency:
   group: ios
   cancel-in-progress: true
 permissions:
-  contents: read
+  contents: write
 jobs:
   ipa:
     runs-on: macos-26
@@ -58,3 +58,13 @@ jobs:
             /tmp/neurave-bilder
             /tmp/test.txt
             /tmp/bau.txt
+      # Bilder, Protokolle und IPA auch über Git abholbar. Der Zweig hat keinen Verlauf und wird jedes Mal ersetzt.
+      - name: Ergebnis in den Zweig testbericht legen
+        if: always()
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir /tmp/ablage && cd /tmp/ablage
+          for f in /tmp/neurave-bilder /tmp/test.txt /tmp/bau.txt "$RUNNER_TEMP/Neurave-Browser.ipa"; do [ -e "$f" ] && cp -R "$f" .; done
+          git init -q -b testbericht && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Testbericht zu $GITHUB_SHA"
+          git push -q -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" testbericht

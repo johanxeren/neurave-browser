@@ -23,7 +23,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: dotnet publish windows -c Release -r win-x64 --no-self-contained -o dist/klein -nologo -v q
-      # Nutzer bekommen WebView2-Versionen früher als die Testrechner von GitHub. 159 hatte Fehler, die 158 nicht zeigte.
+      # Nutzer bekommen neue WebView2-Versionen früher als die Testrechner von GitHub.
       - name: Neueste WebView2-Laufzeit
         shell: pwsh
         run: |

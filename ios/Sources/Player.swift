@@ -71,7 +71,7 @@ final class Player: NSObject {
     }
 }
 
-extension Player: AVPlayerViewControllerDelegate {
+extension Player: @preconcurrency AVPlayerViewControllerDelegate {
     func playerViewController(_ controller: AVPlayerViewController, willEndFullScreenPresentationWithAnimationCoordinator coordinator: UIViewControllerTransitionCoordinator) {
         coordinator.animate(alongsideTransition: nil) { context in
             if !context.isCancelled, !self.inPictureInPicture { self.stop() }
