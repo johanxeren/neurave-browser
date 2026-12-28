@@ -24,21 +24,25 @@ before(async () => {
   ff('-i', 'film.mp4', '-c', 'copy', '-hls_time', '4', '-hls_list_size', '0', 'low.m3u8');
   ff('-i', 'film.mp4', '-c', 'copy', '-f', 'dash', 'film.mpd');
   writeFileSync(join(clips, 'master.m3u8'), '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=1280x720\nlow.m3u8?hd\n');
-  chrome = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
+  chrome = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--autoplay-policy=user-gesture-required'] });
 });
 after(() => chrome?.close());
 
 /** Seite mit nachgestellter Brücke zum Programm. */
 async function bridged(options = {}) {
-  const page = await chrome.newPage({ viewport: { width: 1280, height: 800 }, ...options });
+  const page = await chrome.newPage({ viewport: { width: 1280, height: 800 }, ...options }), direct = await page.context().newCDPSession(page);
   const sent = [];
-  await page.exposeBinding('__post', ({ frame }, json) => { const m = JSON.parse(json); sent.push(typeof m === 'object' ? { ...m, frame: frame.url() } : m); });
+  await page.exposeBinding('__post', async ({ frame }, json) => { const m = JSON.parse(json); sent.push(typeof m === 'object' ? { ...m, frame: frame.url() } : m);
+    // Wie SetupPlayer in Tabs.cs: Der Klick auf „Abspielen“ kam aus der Videoliste.
+    if (m === 'play') await direct.send('Runtime.evaluate', { expression: 'video.play().catch(()=>{})', userGesture: true });
+  });
   await page.addInitScript(() => {
     const target = new EventTarget();
     window.chrome = { webview: { postMessage: m => window.__post(JSON.stringify(m)), addEventListener: (...a) => target.addEventListener(...a) } };
     window.__receive = data => target.dispatchEvent(new MessageEvent('message', { data }));
   });
-  return { page, sent, push: data => page.evaluate(d => window.__receive(d), data) };
+  // Nicht über page.evaluate: Das gälte als Klick in der Seite, und Video mit Ton dürfte immer starten.
+  return { page, sent, push: data => direct.send('Runtime.evaluate', { expression: `window.__receive(${JSON.stringify(data)})` }) };
 }
 async function serveUi(page, files = new Map()) {
   await page.route(ORIGIN + '/**', route => {

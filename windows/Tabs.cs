@@ -714,7 +714,13 @@ internal sealed class Tabs : IDisposable
         shell.ServeFiles(core, e => media.Stream(core, e, Uri.UnescapeDataString(new Uri(e.Request.Uri).Query["?u=".Length..]), tab.Headers));
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Shell.Origin + "/player.html")) e.Cancel = true; };
         core.NewWindowRequested += (_, e) => e.Handled = true;
-        core.WebMessageReceived += (_, e) => { if (e.Source.StartsWith(Shell.Origin + "/")) core.PostWebMessageAsJson(tab.Video!.ToJsonString()); };
+        core.WebMessageReceived += (_, e) =>
+        {
+            if (!e.Source.StartsWith(Shell.Origin + "/")) return;
+            // Gibt dem Player den Klick aus der Videoliste weiter, sonst startet kein Video mit Ton.
+            if (e.WebMessageAsJson == "\"play\"") _ = core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", """{"expression":"video.play().catch(()=>{})","userGesture":true}""");
+            else core.PostWebMessageAsJson(tab.Video!.ToJsonString());
+        };
     }
 
     // ---------- Zustand ----------

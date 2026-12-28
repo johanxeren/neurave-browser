@@ -104,9 +104,11 @@ async function playDash(url) {
 }
 function playFile(url) { video.src = route(url); menus(); dispose = () => video.removeAttribute('src'); }
 
+/** Ohne Klick in dieser Seite sperrt der Browserkern Video mit Ton. Geklickt wurde in der Videoliste, das bestätigt dann das Programm. */
+const play = () => video.play().catch(error => { if (error.name === 'NotAllowedError') window.chrome.webview.postMessage('play'); });
 async function start() {
   dispose(); recoveries = 0; $('error').hidden = true; $('wait').hidden = false;
-  try { await ({ hls: playHls, dash: playDash }[source.type] || playFile)(source.url); video.play().catch(() => {}); }
+  try { await ({ hls: playHls, dash: playDash }[source.type] || playFile)(source.url); play(); }
   catch (error) { console.warn('Player', error.code, String(error.data || error)); fail('Das Video konnte nicht geladen werden.'); }
 }
 video.addEventListener('error', () => { if (source?.type === 'file') fail('Dieses Videoformat kann nicht abgespielt werden, oder der Link ist abgelaufen.'); });
