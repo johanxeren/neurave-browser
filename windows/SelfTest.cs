@@ -107,7 +107,7 @@ internal static class SelfTest
         readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
         readonly System.Threading.Timer timer;
         readonly ConcurrentDictionary<string, int> counts = new();
-        readonly int main = (int)GetCurrentThreadId();
+        readonly int main = CurrentThread;
         Control? control;
         long asked, slowest;
         bool waiting;
@@ -115,6 +115,13 @@ internal static class SelfTest
         public string Step = "Start";
 
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        public static int CurrentThread => (int)GetCurrentThreadId();
+        /// <summary>Bisherige Rechenzeit eines Threads.</summary>
+        public static TimeSpan Time(int thread)
+        {
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            return process.Threads.Cast<System.Diagnostics.ProcessThread>().FirstOrDefault(t => t.Id == thread)?.TotalProcessorTime ?? default;
+        }
 
         public Log(string path)
         {
@@ -145,8 +152,7 @@ internal static class SelfTest
             if (!Monitor.TryEnter(timer)) return;
             try
             {
-                using var process = System.Diagnostics.Process.GetCurrentProcess();
-                var now = process.Threads.Cast<System.Diagnostics.ProcessThread>().FirstOrDefault(t => t.Id == main)?.TotalProcessorTime ?? default;
+                var now = Time(main);
                 var delay = waiting ? clock.ElapsedMilliseconds - asked : slowest;
                 var seen = string.Join(", ", counts.OrderByDescending(c => c.Value).Take(10).Select(c => $"{c.Key} {c.Value}"));
                 counts.Clear();
@@ -208,6 +214,19 @@ internal static class SelfTest
         await Picture("maximiert");
         await check("Maximiert liegt nichts außerhalb des Bildschirms", () => Is(Screen.FromControl(form).WorkingArea.Contains(form.RectangleToScreen(form.ClientRectangle))));
         form.WindowState = FormWindowState.Normal;
+
+        // Eine neue Seite muss das Fenster in Ruhe lassen. Früher wurde sie danach hunderte Male je Sekunde ein- und ausgeblendet.
+        var busy = 0.0;
+        for (var i = 0; i < 3; i++)
+        {
+            await tabs.Open(other + "leer");
+            await Task.Delay(700);
+            var before = Log.Time(Log.CurrentThread);
+            await Task.Delay(1000);
+            busy = Math.Max(busy, (Log.Time(Log.CurrentThread) - before).TotalMilliseconds);
+            tabs.Close(tabs.Active!);
+        }
+        await check($"Fenster bleibt beim Öffnen von Tabs ruhig: {busy:0} ms Rechenzeit je Sekunde", () => Is(busy < 150));
 
         var count = tabs.All.Count;
         await Js($"window.open('{other}leer')");
