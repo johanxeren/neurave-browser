@@ -219,10 +219,9 @@ struct PrivateView: View {
                 .rise(0)
             Text("Privater Tab").font(.title2.weight(.semibold)).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader).rise(1)
             Text("Verlauf, Cookies und Anmeldungen verschwinden, sobald du alle privaten Tabs schließt.").foregroundStyle(Color.ink).rise(2)
-            Text("Downloads und Lesezeichen bleiben. Webseiten und dein Internetanbieter können deinen Besuch weiterhin sehen.").font(.footnote).foregroundStyle(Color.muted).rise(3)
+            Text("Downloads und Lesezeichen bleiben. Webseiten und dein Internetanbieter können deinen Besuch weiterhin sehen.").font(.footnote).foregroundStyle(Color.muted).lineLimit(nil).fixedSize(horizontal: false, vertical: true).rise(3)
         }
         .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 420)
         .padding(Space.xl)
         .onAppear { isShown = true }
