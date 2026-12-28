@@ -383,7 +383,7 @@ const toggle = (label, hint, checked, onchange) => el('label', { className: 'set
 const decodeName = url => { const name = url.split(/[?#]/)[0].split('/').pop() || ''; try { return decodeURIComponent(name).slice(0, 90); } catch { return name.slice(0, 90); } };
 const FORMAT_NAMES = { mp4: 'MP4', mkv: 'MKV', m4a: 'Nur Ton: M4A', mp3: 'Nur Ton: MP3', wav: 'Nur Ton: WAV' }, SOUND = ['m4a', 'mp3', 'wav'];
 const wishes = new Map(); // gewählte Qualität, Format und Tonspur je Video
-/** Speichern-Knopf mit Auswahl von Qualität, Format und Tonspur. Was es nur einmal gibt, steht nicht zur Wahl. */
+/** Speichern-Knopf und darunter die Auswahl von Qualität, Format und Tonspur. Was es nur einmal gibt, steht nicht zur Wahl. */
 function saveControls(video, action) {
   const wish = wishes.get(video.url) || {}, choose = change => { wishes.set(video.url, { ...wish, ...change }); renderPanel(); };
   const own = video.type === 'file' ? (video.url.split(/[?#]/)[0].match(/\.(webm|mkv|mov|m4v)$/i)?.[1] || 'mp4').toLowerCase() : '';
@@ -391,10 +391,10 @@ function saveControls(video, action) {
   const sizes = SOUND.includes(format) ? [] : [...new Set((video.info?.variants || []).map(v => v.height).filter(Boolean))].sort((a, b) => b - a);
   const tracks = [...new Set((video.info?.audio || []).map(track => track.name).filter(Boolean))];
   const pick = (label, options, chosen, change) => el('select', { title: label, 'aria-label': label, onchange: e => change(e.target.value) }, options.map(([value, text]) => el('option', { value: String(value), selected: value === chosen }, text)));
-  return [el('span', { className: 'split' }, button('Speichern', 'download', e => { fly(e.currentTarget); action({ height: wish.height || 0, format: format === own ? '' : format, audio: wish.audio || '' }); }),
-    sizes.length > 1 && pick('Qualität zum Speichern', sizes.map(size => [size, size + 'p']), wish.height || sizes[0], value => choose({ height: Number(value) })),
-    pick('Format zum Speichern', Object.entries(formats), format, value => choose({ format: value }))),
-  tracks.length > 1 && el('span', { className: 'split track' }, pick('Tonspur zum Speichern', [['', 'Standard-Tonspur'], ...tracks.map(name => [name, 'Ton: ' + (LANGUAGES.of(name) || name)])], wish.audio || '', value => choose({ audio: value })))];
+  return [button('Speichern', 'download', e => { fly(e.currentTarget); action({ height: wish.height || 0, format: format === own ? '' : format, audio: wish.audio || '' }); }),
+    el('div', { className: 'choices' }, sizes.length > 1 && pick('Qualität zum Speichern', sizes.map(size => [size, size + 'p']), wish.height || sizes[0], value => choose({ height: Number(value) })),
+    pick('Format zum Speichern', Object.entries(formats), format, value => choose({ format: value })),
+      tracks.length > 1 && pick('Tonspur zum Speichern', [['', 'Standardton'], ...tracks.map(name => [name, 'Ton: ' + (LANGUAGES.of(name) || name)])], wish.audio || '', value => choose({ audio: value })))];
 }
 /** Aus „de“ wird „Deutsch“, Namen bleiben, wie sie sind. */
 const LANGUAGES = { of(name) { try { return /^[a-z]{2,3}(-\w+)*$/i.test(name) && new Intl.DisplayNames('de', { type: 'language' }).of(name); } catch { return ''; } } };
@@ -427,13 +427,16 @@ const PANELS = {
     const tab = active(), list = tab ? videosOf(tab.id) : [];
     if (!list.length) return [media.get(tab?.id)?.drm ? empty('Das Video auf dieser Seite ist mit DRM geschützt. Es läuft nur auf der Seite selbst.') : empty('Auf dieser Seite wurde noch kein Video erkannt.', 'Starte das Video auf der Seite. Viele Seiten laden es erst dann.')];
     const nameOf = (video, index) => list.length > 1 && index ? decodeName(video.url) || hostOf(video.url) : tab.title || hostOf(tab.url);
-    return list.map((video, index) => el('div', { className: 'video', 'data-key': video.url },
+    return list.map((video, index) => {
+      const [save, choices] = canSave(video) ? saveControls(video, wish => send('save', { tab: tab.id, video: { url: video.url, type: video.type, title: nameOf(video, index), ...wish } })) : [];
+      return el('div', { className: 'video', 'data-key': video.url },
       el('div', { className: 'name' }, nameOf(video, index)),
       el('div', { className: 'facts' }, videoFacts(video), ' · ', hostOf(video.url)),
       el('div', { className: 'actions' },
         !video.drm && button('Abspielen', 'play', () => send('play', { tab: tab.id, video: { url: video.url, type: video.type, title: tab.title || hostOf(tab.url) } }), !index),
-        ...canSave(video) ? saveControls(video, wish => send('save', { tab: tab.id, video: { url: video.url, type: video.type, title: nameOf(video, index), ...wish } })) : [],
-        iconButton('copy', 'Link kopieren', e => { confirm(e.currentTarget, 'copy'); send('copy', { text: video.url }); }))));
+        save,
+        iconButton('copy', 'Link kopieren', e => { confirm(e.currentTarget, 'copy'); send('copy', { text: video.url }); })), choices);
+    });
   },
   bookmarks() { return home.bookmarks.length ? home.bookmarks.map(item => link(item, iconButton('close', 'Lesezeichen entfernen', () => send('bookmark', { url: item.url })))) : [empty('Noch keine Lesezeichen.', 'Der Stern in der Adressleiste speichert die aktuelle Seite.')]; },
   history() {

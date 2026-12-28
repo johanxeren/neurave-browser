@@ -107,7 +107,7 @@ struct VideoRow: View {
         }
         Choice(title: "Format zum Speichern", selection: Binding { format } set: { wish.wrappedValue.format = $0 }, entries: video.formats.map { ($0.id, $0.name) })
         if video.tracks.count > 1 {
-            Choice(title: "Tonspur zum Speichern", selection: wish.audio, entries: [("", "Standard-Tonspur")] + video.tracks.map { ($0, "Ton: " + Video.language($0)) })
+            Choice(title: "Tonspur zum Speichern", selection: wish.audio, entries: [("", "Standardton")] + video.tracks.map { ($0, "Ton: " + Video.language($0)) })
         }
     }
 }

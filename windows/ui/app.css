@@ -134,10 +134,9 @@ main { flex: 1; display: flex; min-height: 0; background: var(--surface); positi
 
 .video .iconbutton { background: var(--raised); color: var(--text); }
 .video .iconbutton:hover { background: var(--press); }
-.split { display: inline-flex; }
-.split .button { border-radius: var(--r-m) 0 0 var(--r-m); padding-right: var(--s-8); }
-.split select { height: var(--h-m); padding: 0 var(--s-4); border: 0; border-left: 1px solid var(--line); border-radius: 0 var(--r-m) var(--r-m) 0; background: var(--raised); font-variant-numeric: tabular-nums; }
-.split select:hover { background: var(--press); }
+.choices { display: flex; gap: var(--s-8); margin-top: var(--s-8); }
+.choices select { height: var(--h-m); min-width: 0; flex: 0 1 auto; padding: 0 var(--s-8); border: 0; border-radius: var(--r-m); background: var(--raised); font-variant-numeric: tabular-nums; }
+.choices select:hover { background: var(--press); }
 .foot { padding: var(--s-16) var(--s-8); }
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: var(--s-16); min-height: var(--h-row); padding: var(--s-8); }
@@ -158,7 +157,7 @@ main { flex: 1; display: flex; min-height: 0; background: var(--surface); positi
 #over .notice { display: flex; align-items: center; gap: var(--s-8); padding: 0 0 0 var(--s-8); min-height: var(--h-m); }
 #over .notice span { flex: 1; }
 /* Unter 840 px wird die Seitenleiste schmaler, unter 600 px gibt es nur noch eine Fläche: Die Seitenleiste liegt über der Seite. */
-@media (max-width: 839px) { #panel { width: 360px; } .actions .button svg { display: none; } }
+@media (max-width: 839px) { #panel { width: 360px; } }
 @media (max-width: 599px) { #panel:not([hidden]) { width: 100%; border-left: 0; } #window { padding-left: var(--s-16); } }
 
 /* Private Tabs: Die ganze Leiste taucht in die Akzentfarbe, damit man es nie übersieht. */
@@ -189,11 +188,6 @@ body.private { --strip: color-mix(in srgb, var(--accent) 26%, #0f1013); --surfac
 .update .button { flex: none; }
 .update .meter { display: block; }
 
-/* Speichern und Downloads: Auswahl neben dem Knopf, Fuß mit Zielordner. */
-.split { max-width: 100%; }
-.split select { min-width: 0; max-width: 132px; }
-.split .button + select + select { border-left: 1px solid var(--line); }
-.split select:not(:last-child) { border-radius: 0; }
-.split.track select { max-width: 220px; border-left: 0; border-radius: var(--r-m); padding: 0 var(--s-8); }
+/* Downloads: Fuß mit Zielordner. */
 .foot > p { margin: var(--s-12) 0 0; font-size: var(--t-caption); }
 #panel[data-name=downloads] .row .iconbutton { opacity: 1; }

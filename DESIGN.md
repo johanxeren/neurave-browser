@@ -33,7 +33,8 @@ Radien ineinander: innen = außen minus Abstand. Beispiel: Menü 12, Abstand 4, 
 ## Aufbau
 
 - Tableiste 40 px, Werkzeugleiste 48 px.
-- Seitenleiste 384 px, unter 840 px Fensterbreite 360 px (Knöpfe in der Videoliste dann ohne Symbol, damit sie in eine Zeile passen), unter 600 px füllt sie das Fenster.
+- Seitenleiste 384 px, unter 840 px Fensterbreite 360 px, unter 600 px füllt sie das Fenster.
+- Videoliste, auf PC und iPhone gleich: oben die Knöpfe Abspielen, Speichern und Link kopieren in einer Zeile, darunter die Auswahl von Qualität, Format und Tonspur.
 - In der Seitenleiste gibt es zwei Kanten: Flächen (Hover, Suchfeld, Reiter) 8 px vom Rand, Texte und Bedienelemente 16 px. Das gilt links und rechts, in jeder Ansicht.
 - Listen und Einstellungen stehen im selben Zeilenmaß von 52 px. Längere Listen bekommen Überschriften (`.group`, `.day`) statt Trennlinien.
 - Texte links ausrichten. Mittig stehen nur die Startseite und der private Tab.

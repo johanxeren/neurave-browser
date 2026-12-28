@@ -139,14 +139,14 @@ test('Oberfläche: Video speichern mit Qualitätswahl, Fortschritt und Hinweis',
   await push({ type: 'media', tab: 'a', report: { url: 'https://cdn.example/clips/master.m3u8', source: 'network', mime: '', body: readFileSync(join(clips, 'master.m3u8'), 'utf8') } });
   await wait(() => page.evaluate(() => document.getElementById('count').textContent === '1 Video'), 'Video erkannt');
   await page.click('#videos');
-  assert.deepEqual(await page.locator('.split option').allTextContents(), ['720p', '360p', 'MP4', 'MKV', 'Nur Ton: M4A', 'Nur Ton: MP3', 'Nur Ton: WAV']);
-  await page.selectOption('.split select[aria-label^=Format]', 'mp3');
-  assert.equal(await page.locator('.split select').count(), 1, 'Qualität ist beim Ton egal');
-  await page.selectOption('.split select[aria-label^=Format]', 'mp4');
-  await page.selectOption('.split select[aria-label^=Qualität]', '360');
+  assert.deepEqual(await page.locator('.choices option').allTextContents(), ['720p', '360p', 'MP4', 'MKV', 'Nur Ton: M4A', 'Nur Ton: MP3', 'Nur Ton: WAV']);
+  await page.selectOption('.choices select[aria-label^=Format]', 'mp3');
+  assert.equal(await page.locator('.choices select').count(), 1, 'Qualität ist beim Ton egal');
+  await page.selectOption('.choices select[aria-label^=Format]', 'mp4');
+  await page.selectOption('.choices select[aria-label^=Qualität]', '360');
   await page.waitForTimeout(500);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/speichern.png` });
-  await page.click('.split .button');
+  await page.click('.actions .button:nth-of-type(2)');
   await wait(() => last('save'), 'Speichern angefordert');
   assert.deepEqual(last('save').video, { url: 'https://cdn.example/clips/master.m3u8', type: 'hls', title: 'Mein Testfilm', height: 360, format: 'mp4', audio: '' });
 
