@@ -1,0 +1,959 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test -project NeuraveBrowser.xcodeproj -scheme NeuraveBrowser -destination id=8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F -derivedDataPath /tmp/test -parallel-testing-enabled NO
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (2 targets)
+    Target 'NeuraveBrowserTests' in project 'NeuraveBrowser'
+        ➜ Explicit dependency on target 'NeuraveBrowser' in project 'NeuraveBrowser'
+    Target 'NeuraveBrowser' in project 'NeuraveBrowser' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+Build description signature: 5e257088d36c2c15e3391785e64ef412
+Build description path: /tmp/test/Build/Intermediates.noindex/XCBuildData/5e257088d36c2c15e3391785e64ef412.xcbuilddata
+CreateBuildDirectory /tmp/test/Build/Products
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios/NeuraveBrowser.xcodeproj
+    builtin-create-build-directory /tmp/test/Build/Products
+
+CreateBuildDirectory /tmp/test/Build/Intermediates.noindex
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios/NeuraveBrowser.xcodeproj
+    builtin-create-build-directory /tmp/test/Build/Intermediates.noindex
+
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk /tmp/test/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios/NeuraveBrowser.xcodeproj
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -o /tmp/test/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser-0bc47571806d31282a5a692c10d97ea7-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios/NeuraveBrowser.xcodeproj
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser-0bc47571806d31282a5a692c10d97ea7-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /tmp/test/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios/NeuraveBrowser.xcodeproj
+    builtin-create-build-directory /tmp/test/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios/NeuraveBrowser.xcodeproj
+    builtin-create-build-directory /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/test/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios/NeuraveBrowser.xcodeproj
+    builtin-create-build-directory /tmp/test/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/test/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios/NeuraveBrowser.xcodeproj
+    builtin-create-build-directory /tmp/test/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.SwiftConstValuesFileList (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser_const_extract_protocols.json (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser_const_extract_protocols.json
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.LinkFileList (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.LinkFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-OutputFileMap.json (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-OutputFileMap.json
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.hmap (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-project-headers.hmap (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-project-headers.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-own-target-headers.hmap (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-own-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-generated-files.hmap (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-generated-files.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-all-target-headers.hmap (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-all-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-all-non-framework-target-headers.hmap (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-DebugDylibPath-normal-arm64.txt (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-DebugDylibInstallName-normal-arm64.txt (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-DebugDylibInstallName-normal-arm64.txt
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/Entitlements-Simulated.plist (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/Entitlements-Simulated.plist
+
+MkDir /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /bin/mkdir -p /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.SwiftFileList (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.SwiftFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.DependencyStaticMetadataFileList (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.DependencyMetadataFileList (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.DependencyMetadataFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/empty-NeuraveBrowserTests.plist (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/empty-NeuraveBrowserTests.plist
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests_const_extract_protocols.json (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests_const_extract_protocols.json
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.SwiftFileList (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.SwiftFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.SwiftConstValuesFileList (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.LinkFileList (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.LinkFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-OutputFileMap.json (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-OutputFileMap.json
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests.hmap (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests.DependencyStaticMetadataFileList (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests.DependencyMetadataFileList (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-project-headers.hmap (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-project-headers.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-own-target-headers.hmap (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-own-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-generated-files.hmap (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-generated-files.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-all-target-headers.hmap (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-all-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-all-non-framework-target-headers.hmap (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    write-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-all-non-framework-target-headers.hmap
+
+MkDir /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /bin/mkdir -p /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest
+
+MkDir /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /bin/mkdir -p /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns
+
+MkDir /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /bin/mkdir -p /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+ProcessProductPackaging "" /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+    Entitlements:
+    
+    {
+    "application-identifier" = "FAKETEAMID.de.neurave.browser";
+}
+    
+    builtin-productPackagingUtility -entitlements -format xml -o /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent
+
+ProcessProductPackagingDER /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent.der (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /usr/bin/derq query -f xml -i /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent -o /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent.der --raw
+
+MkDir /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/unthinned (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /bin/mkdir -p /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/unthinned
+
+MkDir /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/thinned (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /bin/mkdir -p /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/thinned
+
+Ld /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/__preview.dylib normal (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/tmp/test/Build/Products/Debug-iphonesimulator -F/tmp/test/Build/Products/Debug-iphonesimulator -install_name @rpath/NeuraveBrowser.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser_dependency_info.dat -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/__preview.dylib
+
+GenerateAssetSymbols /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/Assets.xcassets (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/Assets.xcassets --compile /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app --output-format human-readable-text --notices --warnings --export-dependency-info /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_dependencies --output-partial-info-plist /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_generated_info.plist --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region de --target-device iphone --target-device ipad --minimum-deployment-target 17.0 --platform iphonesimulator --bundle-identifier de.neurave.browser --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/GeneratedAssetSymbols.h
+/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CpResource /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/save.js /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/save.js (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/save.js /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app
+
+CpResource /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/media.js /Users/runner/work/neurave-browser/neurave-browser/shared/media.js (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/neurave-browser/neurave-browser/shared/media.js /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app
+
+CpResource /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/detect.js /Users/runner/work/neurave-browser/neurave-browser/shared/detect.js (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/neurave-browser/neurave-browser/shared/detect.js /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app
+
+CpResource /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/blocklist /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/blocklist (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/blocklist /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks/libXCTestSwiftSupport.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks/libXCTestBundleInject.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks/XCUnit.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks/XCUIAutomation.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks/XCTestSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks/XCTestCore.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks/XCTest.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks/XCTAutomationSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks/Testing.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks
+
+CompileAssetCatalogVariant thinned /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/Assets.xcassets (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/Assets.xcassets --compile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_dependencies_thinned --output-partial-info-plist /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --filter-for-thinning-device-configuration iPhone18,1 --filter-for-device-os-version 26.5 --development-region de --target-device iphone --target-device ipad --minimum-deployment-target 17.0 --platform iphonesimulator
+/* com.apple.actool.compilation-results */
+/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_generated_info.plist_thinned
+/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/thinned/Assets.car
+
+
+SwiftDriver NeuraveBrowser normal arm64 com.apple.xcode.tools.swift.compiler (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name NeuraveBrowser -Onone @/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /tmp/test/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/test/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/test/Build/Products/Debug-iphonesimulator -F /tmp/test/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/test/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/test/ModuleCache.noindex -sdk-module-cache-path /tmp/test/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftmodule -validate-clang-modules-once -clang-build-session-file /tmp/test/ModuleCache.noindex/Session.modulevalidation -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-generated-files.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-own-target-headers.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-project-headers.hmap -Xcc -I/tmp/test/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources-normal/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-Swift.h -working-directory /Users/runner/work/neurave-browser/neurave-browser/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/ptrcheck-3DYJ8MTF30PZEOKHGOG4KUZ10.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/SwiftShims-DL5YIBJEL7BH6YLU4HZGNX9TF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_stddef-7XMGENR70P85S7R72DU0CZVCZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/ptrauth-1C38MPJZX4YJKWD5PNY40SE0U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_stdarg-361XG5R0UBHINE1KIPMWBYBW5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_float-7E2PCAKHIBYF40118SXBH41LS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_stdbool-2S3Y1GE30BDT0AAFYHH491YYF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/DeveloperToolsSupport-CRPRNDKTZJ8TJJN3V1YATNP2P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_SwiftConcurrencyShims-2VQBA6JHC7H41WK9Q7XX6YXKM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_AvailabilityInternal-IT94IEOFCZCSNQ9BJ3BZL7VH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_DarwinFoundation1-CBACHGIL1FA74O4G7MH2HXAQG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_limits-ERA2L4NLSF6XDE6Q568VPIFC9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_DarwinFoundation2-A6ESMQS2DJTW34IPRL9B0JXYY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_stdint-6GTBOGKM9CIX5VBCS0UEG291L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/sys_types-5V0751XTY08QYR33RZNY09TG9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_tgmath-DNXT5ADNWKNIUZ5MGMJD3MGIY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_stdatomic-BAI07VWVLBNFTRQXBLAUJSFVN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_intrinsics-3K65E174DG8MYP34D5INJWGAE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_DarwinFoundation3-D5IHQ0ULZV8YCO71OG4MLTLTI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/_Builtin_inttypes-5QWBIHTRQ3S0UAS2CM0UPOBKE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/Darwin-AV2DPVW69D72CBPGMMC2184BI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/simd-AE1NQLIJFN15E0WFC5WYI139Y.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/ObjectiveC-6EITO01VEICY5VCMUJMOJ5L6E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/MachO-6EOR8S3BQVAP8IXWLRZZ9B8VY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/os_object-7P5WXRIPYK4VEP3DSP2025D1Y.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/os_workgroup-7BQP7FN9LLZYDBJF3RFHMRT81.pcm
+
+LinkAssetCatalog /Users/runner/work/neurave-browser/neurave-browser/ios/Resources/Assets.xcassets (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-linkAssetCatalog --thinned /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/thinned --thinned-dependencies /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_generated_info.plist_thinned --unthinned /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_output/unthinned --unthinned-dependencies /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_generated_info.plist_unthinned --output /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app --plist-output /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_generated_info.plist
+note: Emplaced /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Assets.car (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+note: Emplaced /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/AppIcon76x76@2x~ipad.png (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+note: Emplaced /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/AppIcon60x60@2x.png (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+
+ProcessInfoPlistFile /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Info.plist /Users/runner/work/neurave-browser/neurave-browser/ios/Info.plist (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-infoPlistUtility /Users/runner/work/neurave-browser/neurave-browser/ios/Info.plist -producttype com.apple.product-type.application -genpkginfo /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/assetcatalog_generated_info.plist -o /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Info.plist
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/Dispatch-DGE1EHTSKML64I6WW1J4U9CHL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/Spatial-7VG6TN4S8NKB7FM8BBK4XOFNB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreFoundation-4NX10HL1ZCI316GGX51ASM25L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/dnssd-5XJI6FM6NHD5AKF4R0ANSISGO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/XPC-E112CD3C12BU57LNKH8XII69D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreAudioTypes-5SGBGI41P9Y9SVSF2WZMHIIKL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CFNetwork-C07HWS7837NWTUPR26B6NN37W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/Security-9EEVVV7X5OCHBLNLQF30915LB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/os-AGGG0PFFHW4SR85IPP05QAAM1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreGraphics-4RVO9ISB00AKA26R685IGW7O1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreAudio-9S81S8MG9ILXS0UPEJ6E7SSG7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/Foundation-5ITWWBE7Q64HJ92Z9CDLOY96F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/ImageIO-AGYLHNYJJIPAW0K28DVGPYG85.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreText-AT10SVMXO0KEZNYM5PV9MZMNF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/Network-2RDES84IKRS76K6IAEUPZWY4U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/FileProvider-793MJ0PEV2W3D15JR8C0ZRLHZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/DataDetection-CFKBCU4QWTXB926EDDJTFD389.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/UIUtilities-2RUKCKSFJEY80M7B88E7N2WT7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/LocalAuthentication-7TCDM21N8UD91HLNWAHAX4AIQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/IOSurface-BWUHNM0SI11285PFDDI5PTG84.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/OSLog-6WNG4SN7KZABHUHGT7SCPTG2Z.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/UniformTypeIdentifiers-CZWDE8U0O2RAMSIL1Q91IYV6Y.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/JavaScriptCore-92E06ZP2L1BB5PDR4O5OVM25K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/Metal-8BMMNZ4U35LC05ZOHJLYLS7ED.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/MediaAccessibility-8FXS8EH0CJUZH81O7WT54P2L1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/Accessibility-C0P1Z94OE12KXMKPJCUM1K0Y8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/AVRouting-8ARBP9HPVLV9X7TDC5JFYF6YY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreData-AZI4QF7S5LTS2BMH3QDSBHG3M.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/Symbols-5Y4DAFPF32H0YNYATHZMMCOLN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreMIDI-D1YH5I6A7R8T6K6BGTJCOUOT7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/OpenGLES-F0P9KKW6M3Y7DZ3791832FEPQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/UserNotifications-BXJWL0V8W5JTLDW0C7J6WRFO5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreTransferable-18SVVE3FHJS6ZBZNLWQFOY65P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/AudioToolbox-1VIOQO83UZXYOQQMJ9DPDN9CK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreVideo-6FGQOPPNWED5RVCHG5S6N2C0A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/QuartzCore-3RZ2UVNZE7LA74KIUL8LLWNCB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreImage-3TKYAVIF3ZZL1LUW3NQNL1DGE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/CoreMedia-2MH8GPPWE4OMAC5XJA2ZXV84O.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/SwiftUICore-662UAPL6U9EPW33666VBYRW4J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/UIKit-1SJZWCY6PCXQGQ4IZV0MQBS36.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/AVFAudio-5GT0P3A191MI1HSQ77N47528Y.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/MediaToolbox-8X2RHTY658YMIF9449XJLN0J5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/AVFoundation-BY4LXEJ1ORAK20Z8II5PYN912.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/WebKit-3US0VHGOMPNUZFXJO0PHWBUJK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/SwiftUI-2GFMH3DBDDPP64PFHEAZ0QQEB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/ModuleCache.noindex/AVKit-AS0QD6EXLD02MHWQDO11NW1DT.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ NeuraveBrowser (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+
+EmitSwiftModule normal arm64 (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 Compiling\ Style.swift,\ TabOverview.swift,\ VideoSaver.swift,\ VideosSheet.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Style.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/TabOverview.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/VideoSaver.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/VideosSheet.swift /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Style.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/TabOverview.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/VideoSaver.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/VideosSheet.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 Compiling\ FileSaver.swift,\ MediaCore.swift,\ MediaFetcher.swift,\ MenuSheet.swift,\ Models.swift,\ Player.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/FileSaver.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/MediaCore.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/MediaFetcher.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/MenuSheet.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Models.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Player.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/FileSaver.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/MediaCore.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/MediaFetcher.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/MenuSheet.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Models.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Player.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 Compiling\ App.swift,\ BottomBar.swift,\ Browser.swift,\ BrowserTab.swift,\ ContentBlocker.swift,\ Downloads.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/App.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/BottomBar.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Browser.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/BrowserTab.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/ContentBlocker.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Downloads.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/App.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/BottomBar.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Browser.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/BrowserTab.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/ContentBlocker.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+/Users/runner/work/neurave-browser/neurave-browser/ios/Sources/ContentBlocker.swift:59:60: warning: consider using asynchronous alternative function
+        for old in known where !keep.contains(old) { store.removeContentRuleList(forIdentifier: old) { _ in } }
+                                                           ^
+WebKit.WKContentRuleListStore.removeContentRuleList:2:11: note: 'removeContentRuleList(forIdentifier:)' declared here
+open func removeContentRuleList(forIdentifier identifier: String!) async throws}
+          ^
+
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Sources/Downloads.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for NeuraveBrowser (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+
+SwiftDriver\ Compilation\ Requirements NeuraveBrowser normal arm64 com.apple.xcode.tools.swift.compiler (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name NeuraveBrowser -Onone @/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /tmp/test/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/test/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/test/Build/Products/Debug-iphonesimulator -F /tmp/test/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/test/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/test/ModuleCache.noindex -sdk-module-cache-path /tmp/test/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftmodule -validate-clang-modules-once -clang-build-session-file /tmp/test/ModuleCache.noindex/Session.modulevalidation -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-generated-files.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-own-target-headers.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-project-headers.hmap -Xcc -I/tmp/test/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources-normal/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-Swift.h -working-directory /Users/runner/work/neurave-browser/neurave-browser/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling Style.swift, TabOverview.swift, VideoSaver.swift, VideosSheet.swift, GeneratedAssetSymbols.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+
+SwiftMergeGeneratedHeaders /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/NeuraveBrowser-Swift.h /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-Swift.h (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-swiftHeaderTool -arch arm64 /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-Swift.h -o /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/NeuraveBrowser-Swift.h
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.swiftmodule/arm64-apple-ios-simulator.swiftmodule /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftmodule (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftmodule /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.swiftmodule/arm64-apple-ios-simulator.swiftdoc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftdoc (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftdoc /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.swiftmodule/arm64-apple-ios-simulator.abi.json /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.abi.json (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.abi.json /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftsourceinfo (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftsourceinfo /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriver NeuraveBrowserTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name NeuraveBrowserTests -Onone @/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /tmp/test/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/test/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/test/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /tmp/test/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/test/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/test/ModuleCache.noindex -sdk-module-cache-path /tmp/test/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /tmp/test/ModuleCache.noindex/Session.modulevalidation -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-generated-files.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-own-target-headers.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-project-headers.hmap -Xcc -I/tmp/test/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources-normal/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-Swift.h -working-directory /Users/runner/work/neurave-browser/neurave-browser/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling FileSaver.swift, MediaCore.swift, MediaFetcher.swift, MenuSheet.swift, Models.swift, Player.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-DZ2JAFE6XU2YE3A5ZEXC8NU47.pcm
+
+SwiftDriverJobDiscovery normal arm64 Compiling App.swift, BottomBar.swift, Browser.swift, BrowserTab.swift, ContentBlocker.swift, Downloads.swift (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+
+SwiftDriver\ Compilation NeuraveBrowser normal arm64 com.apple.xcode.tools.swift.compiler (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name NeuraveBrowser -Onone @/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /tmp/test/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/test/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/test/Build/Products/Debug-iphonesimulator -F /tmp/test/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/test/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/test/ModuleCache.noindex -sdk-module-cache-path /tmp/test/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftmodule -validate-clang-modules-once -clang-build-session-file /tmp/test/ModuleCache.noindex/Session.modulevalidation -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-generated-files.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-own-target-headers.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-project-headers.hmap -Xcc -I/tmp/test/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources-normal/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-Swift.h -working-directory /Users/runner/work/neurave-browser/neurave-browser/ios -experimental-emit-module-separately -disable-cmo
+
+Ld /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser.debug.dylib normal (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/tmp/test/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/tmp/test/Build/Products/Debug-iphonesimulator -F/tmp/test/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/tmp/test/Build/Products/Debug-iphonesimulator -filelist /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.LinkFileList -install_name @rpath/NeuraveBrowser.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.swiftmodule @/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser-linker-args.resp -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -Xlinker -no_adhoc_codesign -o /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser.debug.dylib
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-CW2WK3W4DAWXUGRPO8WYDTSTY.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-1B78FMS7FQU79.swiftmodule
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-1BZGDCTGPI2LY.swiftmodule
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ NeuraveBrowserTests (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+
+EmitSwiftModule normal arm64 (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+
+SwiftCompile normal arm64 Compiling\ Server.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Tests/Server.swift (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Tests/Server.swift (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+/Users/runner/work/neurave-browser/neurave-browser/ios/Tests/Server.swift:23:20: warning: reference to captured var 'waiting' in concurrently-executing code; this is an error in the Swift 6 language mode
+                if waiting, case .ready = state { waiting = false; done.resume() }
+                   ^
+/Users/runner/work/neurave-browser/neurave-browser/ios/Tests/Server.swift:23:51: warning: mutation of captured var 'waiting' in concurrently-executing code; this is an error in the Swift 6 language mode
+                if waiting, case .ready = state { waiting = false; done.resume() }
+                                                  ^
+
+SwiftCompile normal arm64 Compiling\ BrowserTests.swift /Users/runner/work/neurave-browser/neurave-browser/ios/Tests/BrowserTests.swift (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+SwiftCompile normal arm64 /Users/runner/work/neurave-browser/neurave-browser/ios/Tests/BrowserTests.swift (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+/Users/runner/work/neurave-browser/neurave-browser/ios/Tests/BrowserTests.swift:300:40: warning: use '#selector' instead of explicitly constructing a 'Selector'
+        XCTAssertTrue(tab.responds(to: Selector(("webView:contextMenuConfigurationForElement:completionHandler:"))), "Langes Drücken auf einen Link öffnet das eigene Menü")
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for NeuraveBrowserTests (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+
+SwiftDriver\ Compilation\ Requirements NeuraveBrowserTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name NeuraveBrowserTests -Onone @/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /tmp/test/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/test/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/test/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /tmp/test/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/test/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/test/ModuleCache.noindex -sdk-module-cache-path /tmp/test/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /tmp/test/ModuleCache.noindex/Session.modulevalidation -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-generated-files.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-own-target-headers.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-project-headers.hmap -Xcc -I/tmp/test/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources-normal/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-Swift.h -working-directory /Users/runner/work/neurave-browser/neurave-browser/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftMergeGeneratedHeaders /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources/NeuraveBrowserTests-Swift.h /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-Swift.h (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-swiftHeaderTool -arch arm64 /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-Swift.h -o /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources/NeuraveBrowserTests-Swift.h
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowserTests.swiftmodule/arm64-apple-ios-simulator.swiftmodule /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftmodule (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftmodule /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowserTests.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowserTests.swiftmodule/arm64-apple-ios-simulator.swiftdoc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftdoc (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftdoc /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowserTests.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowserTests.swiftmodule/arm64-apple-ios-simulator.abi.json /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.abi.json (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.abi.json /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowserTests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowserTests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftsourceinfo (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftsourceinfo /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowserTests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+ConstructStubExecutorLinkFileList /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-ExecutorLinkFileList-normal-arm64.txt (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    construct-stub-executor-link-file-list /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser.debug.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+
+Ld /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser normal (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/tmp/test/Build/Products/Debug-iphonesimulator -F/tmp/test/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/Frameworks -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser-ExecutorLinkFileList-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.app-Simulated.xcent.der /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser.debug.dylib -Xlinker -no_adhoc_codesign -o /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser
+
+ExtractAppIntentsMetadata (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.GiuSs3/Metal.xctoolchain --module-name NeuraveBrowser --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 17.0 --bundle-identifier de.neurave.browser --output /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app --target-triple arm64-apple-ios17.0-simulator --binary-file /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser --dependency-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser_dependency_info.dat --stringsdata-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.SwiftFileList --metadata-file-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.DependencyMetadataFileList --static-metadata-file-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/Objects-normal/arm64/NeuraveBrowser.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-28 20:25:38.140 appintentsmetadataprocessor[5755:20790] Starting appintentsmetadataprocessor export
+2026-12-28 20:25:38.154 appintentsmetadataprocessor[5755:20790] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser.debug.dylib --scan-folder /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks --scan-folder /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns --scan-folder /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/SystemExtensions --scan-folder /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.GiuSs3/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+AppIntentsSSUTraining (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Info.plist --temp-dir-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/ssu --bundle-id de.neurave.browser --product-path /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app --extracted-metadata-path /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Metadata.appintents --metadata-file-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowser.build/NeuraveBrowser.DependencyMetadataFileList --source-file /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/Info.plist --archive-ssu-assets
+2026-12-28 20:25:38.282 appintentsnltrainingprocessor[5776:20831] Parsing options for appintentsnltrainingprocessor
+2026-12-28 20:25:38.282 appintentsnltrainingprocessor[5776:20831] Starting AppIntents SSU YAML Generation
+2026-12-28 20:25:38.289 appintentsnltrainingprocessor[5776:20831] No AppShortcuts found - Skipping.
+
+ProcessInfoPlistFile /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/Info.plist /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/empty-NeuraveBrowserTests.plist (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-infoPlistUtility /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/empty-NeuraveBrowserTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/Info.plist
+
+CpResource /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/Fixtures /Users/runner/work/neurave-browser/neurave-browser/ios/Tests/Fixtures (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/neurave-browser/neurave-browser/ios/Tests/Fixtures /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest
+
+SwiftDriverJobDiscovery normal arm64 Compiling Server.swift (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+
+SwiftDriverJobDiscovery normal arm64 Compiling BrowserTests.swift (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+
+SwiftDriver\ Compilation NeuraveBrowserTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name NeuraveBrowserTests -Onone @/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /tmp/test/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/test/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/test/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /tmp/test/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/test/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/test/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/test/ModuleCache.noindex -sdk-module-cache-path /tmp/test/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /tmp/test/ModuleCache.noindex/Session.modulevalidation -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-generated-files.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-own-target-headers.hmap -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests-project-headers.hmap -Xcc -I/tmp/test/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources-normal/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources/arm64 -Xcc -I/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-Swift.h -working-directory /Users/runner/work/neurave-browser/neurave-browser/ios -experimental-emit-module-separately -disable-cmo
+
+Ld /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/NeuraveBrowserTests normal (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -bundle -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/tmp/test/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/tmp/test/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/tmp/test/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/tmp/test/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -filelist /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -bundle_loader /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser -Xlinker -object_path_lto -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.swiftmodule @/tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests-linker-args.resp -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser.debug.dylib -Xlinker -no_adhoc_codesign -o /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/NeuraveBrowserTests
+
+ExtractAppIntentsMetadata (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.GiuSs3/Metal.xctoolchain --module-name NeuraveBrowserTests --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 17.0 --output /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest --target-triple arm64-apple-ios17.0-simulator --binary-file /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/NeuraveBrowserTests --dependency-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests_dependency_info.dat --stringsdata-file /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.SwiftFileList --metadata-file-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests.DependencyMetadataFileList --static-metadata-file-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/Objects-normal/arm64/NeuraveBrowserTests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-28 20:25:41.430 appintentsmetadataprocessor[6145:21653] Starting appintentsmetadataprocessor export
+2026-12-28 20:25:41.433 appintentsmetadataprocessor[6145:21653] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/NeuraveBrowserTests --scan-folder /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/Frameworks --scan-folder /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/PlugIns --scan-folder /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/SystemExtensions --scan-folder /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.GiuSs3/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+AppIntentsSSUTraining (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/Info.plist --temp-dir-path /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/ssu --bundle-id  --product-path /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest --extracted-metadata-path /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/Metadata.appintents --metadata-file-list /tmp/test/Build/Intermediates.noindex/NeuraveBrowser.build/Debug-iphonesimulator/NeuraveBrowserTests.build/NeuraveBrowserTests.DependencyMetadataFileList --source-file /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest/Info.plist --archive-ssu-assets
+2026-12-28 20:25:41.466 appintentsnltrainingprocessor[6146:21658] Parsing options for appintentsnltrainingprocessor
+2026-12-28 20:25:41.467 appintentsnltrainingprocessor[6146:21658] Starting AppIntents SSU YAML Generation
+2026-12-28 20:25:41.467 appintentsnltrainingprocessor[6146:21658] No AppShortcuts found - Skipping.
+
+CodeSign /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest
+
+RegisterExecutionPolicyException /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-RegisterExecutionPolicyException /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest
+
+Touch /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest (in target 'NeuraveBrowserTests' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /usr/bin/touch -c /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/PlugIns/NeuraveBrowserTests.xctest
+
+CodeSign /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser.debug.dylib (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/NeuraveBrowser.debug.dylib
+
+CodeSign /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/__preview.dylib (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app/__preview.dylib
+
+CodeSign /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app
+
+RegisterExecutionPolicyException /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-RegisterExecutionPolicyException /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app
+
+Validate /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    builtin-validationUtility /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app (in target 'NeuraveBrowser' from project 'NeuraveBrowser')
+    cd /Users/runner/work/neurave-browser/neurave-browser/ios
+    /usr/bin/touch -c /tmp/test/Build/Products/Debug-iphonesimulator/NeuraveBrowser.app
+
+2026-12-28 20:31:08.098140+0000 NeuraveBrowser[18173:54425] [default] Failed to resolve host network app id to config: bundleID: com.apple.WebKit.Networking instance ID: Optional([_EXExtensionInstanceIdentifier: E5F99B4E-242A-4C5D-AE85-CF7CBD37E210])
+2026-12-28 20:31:11.014141+0000 NeuraveBrowser[18173:53678] [Process] GPU process (0x11516c1e0) took 2.972758 seconds to launch
+Test Suite 'All tests' started at 2026-12-28 20:31:11.115.
+Test Suite 'NeuraveBrowserTests.xctest' started at 2026-12-28 20:31:11.118.
+Test Suite 'BrowserTests' started at 2026-12-28 20:31:11.119.
+Test Case '-[NeuraveBrowserTests.BrowserTests testAdressen]' started.
+Test Case '-[NeuraveBrowserTests.BrowserTests testAdressen]' passed (0.005 seconds).
+Test Case '-[NeuraveBrowserTests.BrowserTests testAllesInDerEchtenApp]' started.
+2026-12-28 20:31:11.227357+0000 NeuraveBrowser[18173:53678] [Process] Networking process (0x115184190) took 3.142667 seconds to launch
+2026-12-28 20:31:12.381064+0000 NeuraveBrowser[18173:53678] [ResourceLoadStatistics] Failed to request storage access quirks from WebPrivacy.
+2026-12-28 20:31:12.381286+0000 NeuraveBrowser[18173:53678] [ResourceLoadStatistics] Failed to request storage access user agent string quirks from WebPrivacy.
+2026-12-28 20:31:12.381365+0000 NeuraveBrowser[18173:53678] [ResourceLoadStatistics] Failed to request query parameters from WebPrivacy.
+2026-12-28 20:31:12.381471+0000 NeuraveBrowser[18173:53678] [ResourceLoadStatistics] Failed to request known fingerprinting scripts from WebPrivacy: Error Domain=WebPrivacyErrorDomain Code=1001 "List data not found" UserInfo={NSLocalizedDescription=List data not found}
+2026-12-28 20:31:14.737008+0000 NeuraveBrowser[18173:54556] [ResourceLoadStatistics] WebContent[18341] Unable to filter tracking query parameters (missing data)
+2026-12-28 20:31:25.918538+0000 NeuraveBrowser[18173:54556] [ResourceLoadStatistics] WebContent[18341] Unable to hide query parameters from script (missing data)
+2026-12-28 20:31:27.266724+0000 NeuraveBrowser[18173:53678] [ResourceLoadStatistics] Failed to request allowed query parameters from WebPrivacy.
+2026-12-28 20:31:28.369400+0000 NeuraveBrowser[18173:54556] [com.apple.WebKit.WebContent] WebContent[18341] makeImagePlus:3799: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-28 20:31:29.106297+0000 NeuraveBrowser[18173:54556] [com.apple.WebKit.WebContent] WebContent[18341] makeImagePlus:3799: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+2026-12-28 20:31:29.896867+0000 NeuraveBrowser[18173:53678] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-28 20:31:31.251950+0000 NeuraveBrowser[18173:53678] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-28 20:31:31.304593+0000 NeuraveBrowser[18173:53678] [error] building pipeline path_exterior-jba6la8feba4 took 1.407194 seconds
+2026-12-28 20:31:31.403802+0000 NeuraveBrowser[18173:53678] [ResourceLoadStatistics] Failed to request restricted opener domains from WebPrivacy
+2026-12-28 20:31:59.619950+0000 NeuraveBrowser[18173:54426] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+2026-12-28 20:32:00.873547+0000 NeuraveBrowser[18173:53678] [Process] WebContent process (0x11514c680) took 1.132135 seconds to launch
+2026-12-28 20:32:01.567467+0000 NeuraveBrowser[18173:54556] [ProcessSuspension] WebContent[18341] 0x10d060100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-28 20:32:02.044501+0000 NeuraveBrowser[18173:54556] [ResourceLoadStatistics] WebContent[18750] Unable to hide query parameters from script (missing data)
+2026-12-28 20:32:02.161428+0000 NeuraveBrowser[18173:54556] [ResourceLoadStatistics] WebContent[18750] Unable to hide query parameters from script (missing data)
+2026-12-28 20:32:04.139226+0000 NeuraveBrowser[18173:54556] [ProcessSuspension] WebContent[18341] 0x10d060100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=8
+2026-12-28 20:32:15.442436+0000 NeuraveBrowser[18173:53678] [KeyboardTaskQueue] -[UIKeyboardTaskQueue _lockWhenReadyForMainThread] Keyboard queue task timeout detected
+
+Last Exception Backtrace:
+No stack!
+2026-12-28 20:32:15.729490+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x3056d69a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:15.730209+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/G2026-12-28 20:32:16.968952+0000 NeuraveBrowser[18173:53678] [AppSSO] SOAuthorizationCoordinator::tryAuthorize (2): Attempting to perform subframe navigation.
+eneric/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x3056d69a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:17.532449+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b240 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:17.532884+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b240 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.009605+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x305659290 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.019477+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x305659290 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.019807+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b240 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.092061+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b240 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.092388+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x305659290 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.152735+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x305659290 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.154164+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b240 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.464642+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b240 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.502354+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x305659290 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.502667+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x305659290 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.508811+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b240 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.509108+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b240 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.514807+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x305659290 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:19.515088+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x305659290 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.023180+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.097653+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.098536+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565a6a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.111755+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565a6a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.112098+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.130163+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.130494+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565a6a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.135126+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565a6a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.143193+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.143600+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.185436+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565a6a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.185727+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565a6a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.194287+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.194574+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.195830+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565a5e0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.197774+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565a5e0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.198177+0000 NeuraveBrowser[18173:56584]        CHHapticPattern.mm:487   +[CHHapticPattern patternForKey:error:]: Failed to read pattern library data: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:20.230526+0000 NeuraveBrowser[18173:56584] [UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x1077b6ac0>: Error creating CHHapticPattern: Error Domain=NSCocoaErrorDomain Code=260 "Die Datei „hapticpatternlibrary.plist“ konnte nicht geöffnet werden, da sie nicht existiert." UserInfo={NSFilePath=/Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSURL=file:///Library/Audio/Tunings/Generic/Haptics/Library/hapticpatternlibrary.plist, NSUnderlyingError=0x30565b600 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+2026-12-28 20:32:21.004693+0000 NeuraveBrowser[18173:53678] [plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x305773740> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-28 20:32:21.345103+0000 NeuraveBrowser[18173:53678] [RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:performInputOperation:]  perform input operation requires a valid sessionID. inputModality = Keyboard, inputOperation = <null selector>, customInfoType = UIEmojiSearchOperations
+2026-12-28 20:32:21.434936+0000 NeuraveBrowser[18173:56943] [] <<< timebase >>> signalled err=-12753 at <>:3981
+2026-12-28 20:32:21.443707+0000 NeuraveBrowser[18173:56953] [player] <<<< FigStreamPlayer >>>> signalled err=-12860 at <>:29920
+2026-12-28 20:32:22.624042+0000 NeuraveBrowser[18173:54556] [ProcessSuspension] WebContent[18750] 0x10d060100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-28 20:32:22.642810+0000 NeuraveBrowser[18173:56953] [player] <<<< FigStreamPlayer >>>> signalled err=-12783 at <>:63418
+2026-12-28 20:32:22.967800+0000 NeuraveBrowser[18173:56956] [] (Fig) signalled err=-12900 at <>:1242
+2026-12-28 20:32:23.133511+0000 NeuraveBrowser[18173:56956] [AQ]        LoudnessManager.mm:1755  ReadPListFile: unable to open stream for LoudnessManager plist
+2026-12-28 20:32:23.133686+0000 NeuraveBrowser[18173:56956] [AQ]        LoudnessManager.mm:1261  GetHardwarePlatformKey: cannot get acoustic ID
+2026-12-28 20:32:23.133811+0000 NeuraveBrowser[18173:56956] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:23.134078+0000 NeuraveBrowser[18173:56956] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:23.141348+0000 NeuraveBrowser[18173:56956] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:23.321232+0000 NeuraveBrowser[18173:56956] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:23.335918+0000 NeuraveBrowser[18173:56956] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:23.986725+0000 NeuraveBrowser[18173:53678] [] <<< URLAsset >>> signalled err=-12174 at <>:2335
+2026-12-28 20:32:27.498475+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:27.501766+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:27.624492+0000 NeuraveBrowser[18173:53678] [RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:performInputOperation:]  perform input operation requires a valid sessionID. inputModality = Keyboard, inputOperation = <null selector>, customInfoType = UIEmojiSearchOperations
+2026-12-28 20:32:27.649731+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:27.650764+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:28.255177+0000 NeuraveBrowser[18173:53678] [RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:performInputOperation:]  perform input operation requires a valid sessionID. inputModality = Keyboard, inputOperation = <null selector>, customInfoType = UIEmojiSearchOperations
+2026-12-28 20:32:28.391696+0000 NeuraveBrowser[18173:56974] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:28.392478+0000 NeuraveBrowser[18173:56974] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:28.401873+0000 NeuraveBrowser[18173:56974] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:28.402263+0000 NeuraveBrowser[18173:56974] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:28.412060+0000 NeuraveBrowser[18173:56974] [] (Fig) signalled err=-12900 at <>:1242
+2026-12-28 20:32:28.419999+0000 NeuraveBrowser[18173:56974] [] <<<< VRP >>>> signalled err=-12852 at <>:2336
+2026-12-28 20:32:28.796609+0000 NeuraveBrowser[18173:54556] [ProcessSuspension] WebContent[18750] 0x10d060100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-28 20:32:29.266168+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:29.331288+0000 NeuraveBrowser[18173:53678] [RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:performInputOperation:]  perform input operation requires a valid sessionID. inputModality = Keyboard, inputOperation = <null selector>, customInfoType = UIEmojiSearchOperations
+2026-12-28 20:32:29.362315+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:29.362658+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:30.007370+0000 NeuraveBrowser[18173:57030] [] <<< timebase >>> signalled err=-12753 at <>:3981
+2026-12-28 20:32:30.011494+0000 NeuraveBrowser[18173:53678] [RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:performInputOperation:]  perform input operation requires a valid sessionID. inputModality = Keyboard, inputOperation = <null selector>, customInfoType = UIEmojiSearchOperations
+2026-12-28 20:32:30.011722+0000 NeuraveBrowser[18173:56953] [player] <<<< FigStreamPlayer >>>> signalled err=-12860 at <>:29920
+2026-12-28 20:32:30.011965+0000 NeuraveBrowser[18173:57150] [player] <<<< FigStreamPlayer >>>> signalled err=-12783 at <>:63418
+2026-12-28 20:32:30.048441+0000 NeuraveBrowser[18173:56943] [] <<HLS-FASB>> signalled err=-15514 at <>:1053
+2026-12-28 20:32:30.088421+0000 NeuraveBrowser[18173:57030] [] (Fig) signalled err=-12900 at <>:1242
+2026-12-28 20:32:30.103734+0000 NeuraveBrowser[18173:57030] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:30.168346+0000 NeuraveBrowser[18173:57030] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:30.173264+0000 NeuraveBrowser[18173:57030] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:30.173433+0000 NeuraveBrowser[18173:57030] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:30.184009+0000 NeuraveBrowser[18173:57030] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-28 20:32:30.285314+0000 NeuraveBrowser[18173:57030] [] <<< timebase >>> signalled err=-12753 at <>:3981
+2026-12-28 20:32:30.445549+0000 NeuraveBrowser[18173:56944] [] <<HLS-FASB>> signalled err=-15514 at <>:1042
+2026-12-28 20:32:30.496888+0000 NeuraveBrowser[18173:54556] [ProcessSuspension] WebContent[18750] 0x10d060100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-28 20:32:30.599185+0000 NeuraveBrowser[18173:57190] [] <<HLS-FASB>> signalled err=-15514 at <>:1042
+2026-12-28 20:32:30.602134+0000 NeuraveBrowser[18173:57030] [] metricevent_subscriber signalled err=-19772 at <>:364
+2026-12-28 20:32:30.621686+0000 NeuraveBrowser[18173:57190] [] <<< timebase >>> signalled err=-12753 at <>:3981
+2026-12-28 20:32:30.621999+0000 NeuraveBrowser[18173:57190] [] <<< timebase >>> signalled err=-12753 at <>:3981
+2026-12-28 20:32:30.627469+0000 NeuraveBrowser[18173:56942] [] <<< URLAsset >>> signalled err=-12783 at <>:6632
+2026-12-28 20:32:30.628282+0000 NeuraveBrowser[18173:53678] [] <<< URLAsset >>> signalled err=-12174 at <>:2335
+2026-12-28 20:32:30.792121+0000 NeuraveBrowser[18173:54393] [] <<HLS-FASB>> signalled err=-15514 at <>:1042
+2026-12-28 20:32:30.792340+0000 NeuraveBrowser[18173:54393] [] <<< timebase >>> signalled err=-12753 at <>:3981
+2026-12-28 20:32:31.086553+0000 NeuraveBrowser[18173:56944] [] <<HLS-FASB>> signalled err=-15514 at <>:1042
+2026-12-28 20:32:31.100157+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:31.124641+0000 NeuraveBrowser[18173:56944] [] <<HLS-FASB>> signalled err=-15514 at <>:1042
+2026-12-28 20:32:31.130311+0000 NeuraveBrowser[18173:56944] [] <<HLS-FASB>> signalled err=-15514 at <>:991
+2026-12-28 20:32:31.144486+0000 NeuraveBrowser[18173:53678] [RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:performInputOperation:]  perform input operation requires a valid sessionID. inputModality = Keyboard, inputOperation = <null selector>, customInfoType = UIEmojiSearchOperations
+2026-12-28 20:32:31.171467+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:31.171990+0000 NeuraveBrowser[18173:53678] includesStylesSubmenu changed value to true from true
+2026-12-28 20:32:31.999256+0000 NeuraveBrowser[18173:53678] [player] <<<< Async >>>> signalled err=-12785 at <>:3934
+2026-12-28 20:32:32.517294+0000 NeuraveBrowser[18173:53678] [player] <<<< Async >>>> signalled err=-12785 at <>:3925
+2026-12-28 20:32:33.321676+0000 NeuraveBrowser[18173:53678] [Process] WebContent process (0x11514cc40) took 1.404581 seconds to launch
+2026-12-28 20:32:34.063404+0000 NeuraveBrowser[18173:56893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-28 20:32:35.683982+0000 NeuraveBrowser[18173:53678] [Process] WebContent process (0x11514cc40) took 1.265161 seconds to launch
+2026-12-28 20:32:35.953569+0000 NeuraveBrowser[18173:57031] [connection] nw_protocol_socket_reset_linger [C39:1] setsockopt SO_LINGER failed [22: Invalid argument]
+2026-12-28 20:32:36.168509+0000 NeuraveBrowser[18173:57279] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 19162 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 19162 does not exist}>
+2026-12-28 20:32:36.168969+0000 NeuraveBrowser[18173:57279] [ProcessSuspension] 0x1151ac600 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'WebProcess NearSuspended Assertion' for process with PID=19162, error: (null)
+2026-12-28 20:32:38.104287+0000 NeuraveBrowser[18173:53678] [Process] WebContent process (0x11514cc40) took 1.575831 seconds to launch
+2026-12-28 20:32:39.721347+0000 NeuraveBrowser[18173:53678] [Process] WebContent process (0x11514d200) took 1.376853 seconds to launch
+2026-12-28 20:32:40.660782+0000 NeuraveBrowser[18173:54556] [ProcessSuspension] WebContent[19218] 0x10e060100 - [sessionID=9223372036854775813] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-28 20:32:40.680673+0000 NeuraveBrowser[18173:57032] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 19218 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 19218 does not exist}>
+2026-12-28 20:32:40.681037+0000 NeuraveBrowser[18173:57032] [ProcessSuspension] 0x1151ac780 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'WebProcess NearSuspended Assertion' for process with PID=19218, error: (null)
+2026-12-28 20:32:46.029509+0000 NeuraveBrowser[18173:54556] [ProcessSuspension] WebContent[19279] 0x10f060100 - [sessionID=9223372036854775814] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-28 20:32:46.046109+0000 NeuraveBrowser[18173:57032] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 19279 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 19279 does not exist}>
+2026-12-28 20:32:46.046361+0000 NeuraveBrowser[18173:57032] [ProcessSuspension] 0x1151ac780 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=19279, error: (null)
+2026-12-28 20:32:46.047410+0000 NeuraveBrowser[18173:57032] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 19279 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 19279 does not exist}>
+2026-12-28 20:32:46.047618+0000 NeuraveBrowser[18173:57032] [ProcessSuspension] 0x1151ac840 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'WebProcess NearSuspended Assertion' for process with PID=19279, error: (null)
+2026-12-28 20:32:48.521251+0000 NeuraveBrowser[18173:53678] [Process] WebContent process (0x11514d200) took 1.526199 seconds to launch
+2026-12-28 20:32:51.440330+0000 NeuraveBrowser[18173:54556] [ProcessSuspension] WebContent[19287] 0x10e060100 - [sessionID=9223372036854775816] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-28 20:32:51.456906+0000 NeuraveBrowser[18173:57030] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 19287 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 19287 does not exist}>
+2026-12-28 20:32:51.457891+0000 NeuraveBrowser[18173:57030] [ProcessSuspension] 0x1151ac900 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=19287, error: (null)
+2026-12-28 20:32:51.459675+0000 NeuraveBrowser[18173:57030] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 19287 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 19287 does not exist}>
+2026-12-28 20:32:51.459870+0000 NeuraveBrowser[18173:57030] [ProcessSuspension] 0x1151ac9c0 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'WebProcess NearSuspended Assertion' for process with PID=19287, error: (null)
+2026-12-28 20:32:52.963643+0000 NeuraveBrowser[18173:53678] [Process] WebContent process (0x11514cc40) took 1.403993 seconds to launch
+2026-12-28 20:32:54.655424+0000 NeuraveBrowser[18173:56585] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 19318 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 19318 does not exist}>
+2026-12-28 20:32:54.656049+0000 NeuraveBrowser[18173:56585] [ProcessSuspension] 0x1151aca80 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=19318, error: (null)
+2026-12-28 20:32:54.659236+0000 NeuraveBrowser[18173:56585] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 19318 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 19318 does not exist}>
+2026-12-28 20:32:54.659602+0000 NeuraveBrowser[18173:56585] [ProcessSuspension] 0x1151acb40 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'WebProcess NearSuspended Assertion' for process with PID=19318, error: (null)
+2026-12-28 20:32:57.395583+0000 NeuraveBrowser[18173:53678] [Process] 0x107746318 - [pageProxyID=21, webPageID=22, PID=18750] WebPageProxy::didFailProvisionalLoadForFrame: frameID=4294967298, isMainFrame=1, domain=WebKitErrorDomain, code=102, isMainFrame=1, willInternallyHandleFailure=0
+2026-12-28 20:32:53.241373+0000 NeuraveBrowser[18173:56893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-28 20:33:04.418041+0000 NeuraveBrowser[18173:53678] [general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x30572b840 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+2026-12-28 20:33:06.168007+0000 NeuraveBrowser[18173:53678] [general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x307a94c90 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+2026-12-28 20:33:08.359028+0000 NeuraveBrowser[18173:53678] [general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x107468810 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+2026-12-28 20:33:09.295057+0000 NeuraveBrowser[18173:53678] [Process] WebContent process (0x11514cc40) took 1.223989 seconds to launch
+2026-12-28 20:33:09.868449+0000 NeuraveBrowser[18173:53678] [Process] 0x3039e8e18 - [pageProxyID=292, webPageID=293, PID=19466] WebPageProxy::didFailProvisionalLoadForFrame: frameID=4294967308, isMainFrame=1, domain=NSURLErrorDomain, code=-1004, isMainFrame=1, willInternallyHandleFailure=0
+Test Case '-[NeuraveBrowserTests.BrowserTests testAllesInDerEchtenApp]' passed (118.833 seconds).
+Test Case '-[NeuraveBrowserTests.BrowserTests testDownloadNachNeustart]' started.
+2026-12-28 20:33:09.983587+0000 NeuraveBrowser[18173:57032] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+Test Case '-[NeuraveBrowserTests.BrowserTests testDownloadNachNeustart]' passed (0.359 seconds).
+Test Case '-[NeuraveBrowserTests.BrowserTests testFormateUndTonspuren]' started.
+Test Case '-[NeuraveBrowserTests.BrowserTests testFormateUndTonspuren]' passed (0.026 seconds).
+Test Case '-[NeuraveBrowserTests.BrowserTests testSpeichernUndLaden]' started.
+Test Case '-[NeuraveBrowserTests.BrowserTests testSpeichernUndLaden]' passed (0.049 seconds).
+Test Case '-[NeuraveBrowserTests.BrowserTests testSymboleGibtEs]' started.
+Test Case '-[NeuraveBrowserTests.BrowserTests testSymboleGibtEs]' passed (1.281 seconds).
+Test Case '-[NeuraveBrowserTests.BrowserTests testTabsAnheftenPrivatUndZoom]' started.
+Test Case '-[NeuraveBrowserTests.BrowserTests testTabsAnheftenPrivatUndZoom]' passed (0.102 seconds).
+Test Case '-[NeuraveBrowserTests.BrowserTests testVideolisteAusGemeinsamemCode]' started.
+Test Case '-[NeuraveBrowserTests.BrowserTests testVideolisteAusGemeinsamemCode]' passed (0.005 seconds).
+Test Suite 'BrowserTests' passed at 2026-12-28 20:33:11.794.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 120.660 (120.675) seconds
+Test Suite 'NeuraveBrowserTests.xctest' passed at 2026-12-28 20:33:11.796.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 120.660 (120.678) seconds
+Test Suite 'All tests' passed at 2026-12-28 20:33:11.797.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 120.660 (120.682) seconds
+2026-12-28 20:33:11.857593+0000 NeuraveBrowser[18173:53678] [general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x307acaf10 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+2026-12-28 20:33:12.883653+0000 NeuraveBrowser[18173:54556] [ProcessSuspension] WebContent[19466] 0x111060100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-28 20:33:16.312 xcodebuild[3200:13883] [MT] IDETestOperationsObserverDebug: 454.195 elapsed -- Testing started completed.
+2026-12-28 20:33:16.312 xcodebuild[3200:13883] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-28 20:33:16.313 xcodebuild[3200:13883] [MT] IDETestOperationsObserverDebug: 454.195 sec, +454.195 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/test/Logs/Test/Test-NeuraveBrowser-2026.12.28_20-24-16-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

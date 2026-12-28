@@ -1,0 +1,6 @@
+/Users/runner/work/neurave-browser/neurave-browser/ios/Sources/ContentBlocker.swift:59:60: warning: consider using asynchronous alternative function
+        for old in known where !keep.contains(old) { store.removeContentRuleList(forIdentifier: old) { _ in } }
+                                                           ^
+WebKit.WKContentRuleListStore.removeContentRuleList:2:11: note: 'removeContentRuleList(forIdentifier:)' declared here
+open func removeContentRuleList(forIdentifier identifier: String!) async throws}
+          ^
