@@ -23,11 +23,18 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: dotnet publish windows -c Release -r win-x64 --no-self-contained -o dist/klein -nologo -v q
+      - name: Neueste WebView2-Laufzeit
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/?linkid=2124701' -OutFile "$env:RUNNER_TEMP/webview2.exe"
+          (Get-AuthenticodeSignature "$env:RUNNER_TEMP/webview2.exe").SignerCertificate.Subject
+          Start-Process "$env:RUNNER_TEMP/webview2.exe" -ArgumentList '/silent','/install' -Wait
+          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' | Format-List pv
       - name: Vergleich
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/bericht | Out-Null
-          foreach ($gpu in '', '--disable-gpu') { foreach ($v in 0, 1, 2) {
+          foreach ($gpu in '', '--disable-gpu') { foreach ($v in 0, 2) {
             $name = "v$v" + $(if ($gpu) { '-ohne-gpu' } else { '' })
             $list = @('--diagnose', "$PWD/dist/bericht/$name.txt", "$v"); if ($gpu) { $list += $gpu }
             $test = Start-Process dist/klein/NeuraveBrowser.exe -ArgumentList $list -PassThru
@@ -35,6 +42,8 @@ jobs:
             if (-not $test.WaitForExit(110000)) { $test.Kill($true); "$name abgebrochen" }
           } }
           Get-ChildItem dist/bericht -Filter v*.txt | ForEach-Object { "##### $($_.Name)"; Select-String -Path $_.FullName -Pattern 'Variante|== |Abbruch|Fehler' -Encoding utf8 | ForEach-Object { $_.Line } }
+          '##### v0 ganz'
+          Get-Content dist/bericht/v0.txt -Encoding utf8 | Select-Object -First 260
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: Bericht, path: dist/bericht }
