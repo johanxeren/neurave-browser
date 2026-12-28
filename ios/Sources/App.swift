@@ -32,13 +32,13 @@ struct NeuraveApp: App {
     static let interface = Interface()
     @Environment(\.scenePhase) private var phase
 
-    init() { Self.browser.downloads.restart() }
-
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(Self.browser)
                 .environment(Self.interface)
+                // Nicht schon in init: Dort gibt es UIApplication noch nicht.
+                .onAppear { Self.browser.downloads.restart() }
                 .onOpenURL { if Sites.isWeb($0) { Self.browser.open($0) } }
         }
         .onChange(of: phase) {

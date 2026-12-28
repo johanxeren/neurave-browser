@@ -139,6 +139,7 @@ final class BrowserTests: XCTestCase {
         XCTAssertEqual(first.items.map(\.state), [.queued, .running, .running, .running], "Drei laufen, der vierte wartet")
         first.items.forEach(first.pause)
         first.save(.init(video: video, height: 9, title: "Privat"), with: MediaFetcher(store: .nonPersistent(), isPrivate: true))
+        first.pause(first.items[0])
 
         let second = Downloads(folder: folder)
         XCTAssertEqual(second.items.map(\.name), ["Neustart 4.mp4", "Neustart 3.mp4", "Neustart 2.mp4", "Neustart 1.mp4"], "Der private fehlt")
