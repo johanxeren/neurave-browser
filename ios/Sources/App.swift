@@ -222,6 +222,7 @@ struct PrivateView: View {
             Text("Downloads und Lesezeichen bleiben. Webseiten und dein Internetanbieter können deinen Besuch weiterhin sehen.").font(.footnote).foregroundStyle(Color.muted).rise(3)
         }
         .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 420)
         .padding(Space.xl)
         .onAppear { isShown = true }

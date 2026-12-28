@@ -87,7 +87,9 @@ struct TabCard: View {
             Button { if offset == 0 { open() } } label: {
                 Color.surface
                     .overlay(alignment: .top) {
-                        if let snapshot = tab.snapshot { Image(uiImage: snapshot).resizable().scaledToFill() } else { Letter(url: tab.url?.absoluteString ?? "", size: 48).padding(.top, 76) }
+                        if let snapshot = tab.snapshot { Image(uiImage: snapshot).resizable().scaledToFill() } else if let url = tab.url { Letter(url: url.absoluteString, size: 48).padding(.top, 76) } else {
+                            Image(systemName: tab.isPrivate ? "eye.slash" : "plus").font(.system(size: 24, weight: .light)).foregroundStyle(Color.muted).frame(width: 48, height: 48).padding(.top, 76)
+                        }
                     }
                     .frame(height: 200)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.surface, style: .continuous))

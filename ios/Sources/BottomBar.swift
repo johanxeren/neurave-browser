@@ -32,7 +32,7 @@ struct BottomBar: View {
                 if !browser.closed.isEmpty { Button("Geschlossenen Tab öffnen", systemImage: "arrow.uturn.backward") { browser.reopen() } }
                 if let tab { Button("Tab schließen", systemImage: "xmark", role: .destructive) { browser.close(tab) } }
             }
-            BarButton(symbol: "line.2.horizontal", label: browser.downloads.overall.map { "Menü, Downloads zu \(Int($0 * 100)) Prozent fertig" } ?? "Menü") { ui.sheet = .menu }
+            BarButton(symbol: "equal", label: browser.downloads.overall.map { "Menü, Downloads zu \(Int($0 * 100)) Prozent fertig" } ?? "Menü") { ui.sheet = .menu }
                 .background { DownloadRing() }
         }
         .padding(.horizontal, Space.s)

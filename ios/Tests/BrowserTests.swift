@@ -26,12 +26,27 @@ final class BrowserTests: XCTestCase {
 
     /// Legt ein Bild des Fensters neben die Testergebnisse, damit man das Design ansehen kann.
     private func picture(_ name: String) async throws {
-        try await Task.sleep(for: .milliseconds(900))
+        // Der Simulator auf dem Testrechner ist langsam. Früher stünden Blätter und Zeilen noch mitten in ihrer Bewegung.
+        try await Task.sleep(for: .milliseconds(2500))
         let window = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow))
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let folder = URL(filePath: "/tmp/neurave-bilder")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try XCTUnwrap(image.pngData()).write(to: folder.appending(path: "\(name).png"))
+    }
+
+    /// Ein falsch geschriebenes Symbol meldet niemand, der Knopf bleibt einfach leer.
+    func testSymboleGibtEs() throws {
+        let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Sources")
+        var names = Set<String>()
+        for file in try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+            for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") where line.contains(#/(systemName|systemImage|symbol): |case \.\w+: .*"/#) {
+                names.formUnion(line.matches(of: #/"([a-z0-9]+(\.[a-z0-9]+)*)"/#).map { String($0.1) })
+            }
+        }
+        names.remove("http") // Vergleich mit dem Schema, kein Symbol
+        XCTAssertGreaterThan(names.count, 30)
+        XCTAssertEqual(names.filter { UIImage(systemName: $0) == nil }.sorted(), [], "Diese Symbole gibt es nicht")
     }
 
     func testAdressen() {

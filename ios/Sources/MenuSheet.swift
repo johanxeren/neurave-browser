@@ -254,6 +254,7 @@ private struct DownloadRow: View {
                 Text(facts).font(.footnote.monospacedDigit()).foregroundStyle(Color.muted).lineLimit(2).contentTransition(.numericText())
                 if item.state == .running || [.paused, .waiting].contains(item.state) && item.progress > 0 { ProgressView(value: item.progress).tint(.brand) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if item.isBusy {
                 RowButton(symbol: "pause.fill", label: "\(item.name) anhalten") { browser.downloads.pause(item) }
             } else if item.canResume {
