@@ -69,7 +69,7 @@ internal sealed partial class MainForm : Form
         {
             proxy.Start();
             // <-loopback>: auch Anfragen an 127.0.0.1 laufen über den Proxy, der sie für Webseiten sperrt.
-            var options = new CoreWebView2EnvironmentOptions($"--proxy-server=http://127.0.0.1:{proxy.Port} --proxy-bypass-list=<-loopback> --autoplay-policy=user-gesture-required", "de") { AreBrowserExtensionsEnabled = false };
+            var options = new CoreWebView2EnvironmentOptions($"--proxy-server=http://127.0.0.1:{proxy.Port} --proxy-bypass-list=<-loopback> --autoplay-policy=user-gesture-required {Program.Extra}", "de") { AreBrowserExtensionsEnabled = false };
             environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(data, "Profil"), options);
             await shell.Start(environment);
             shell.View.CoreWebView2.Profile.PreferredColorScheme = Scheme();

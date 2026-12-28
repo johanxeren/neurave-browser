@@ -20,6 +20,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <EmbeddedResource Include="selbsttest.mp4" LogicalName="selbsttest.mp4" />
+    <EmbeddedResource Include="stumm.mp4" LogicalName="stumm.mp4" />
     <None Include="LIZENZEN.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ui\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

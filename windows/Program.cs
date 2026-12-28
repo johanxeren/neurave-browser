@@ -4,6 +4,8 @@ namespace NeuraveBrowser;
 
 internal static class Program
 {
+    public static string Extra = "";
+    public static int Variante;
     const string Instance = "NeuraveBrowser.Instance.1";
 
     [STAThread]
@@ -13,6 +15,14 @@ internal static class Program
         {
             ApplicationConfiguration.Initialize();
             Environment.ExitCode = SelfTest.Run(report);
+            return;
+        }
+        if (args is ["--diagnose", var place, ..])
+        {
+            Extra = args.ElementAtOrDefault(3) ?? "";
+            Variante = int.Parse(args.ElementAtOrDefault(2) ?? "0");
+            ApplicationConfiguration.Initialize();
+            Environment.ExitCode = Diagnose.Run(place);
             return;
         }
         var url = args.FirstOrDefault(a => a.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || a.StartsWith("https://", StringComparison.OrdinalIgnoreCase));

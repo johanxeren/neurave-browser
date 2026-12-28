@@ -88,7 +88,22 @@ internal sealed class Tabs : IDisposable
     /// <summary>cover: so viele Pixel der Seite verdeckt die Oberfläche oben, etwa für Vorschläge.</summary>
     public void Place(Rectangle bounds, int covered) { (area, cover) = (bounds, covered); Arrange(); }
 
-    public void Arrange()
+    public void Arrange() { if (Program.Variante == 0) ArrangeAlt(); else ArrangeNeu(); }
+
+    public void ArrangeAlt()
+    {
+        if (disposed) return;
+        var bounds = pageFullscreen ? owner.ClientRectangle : area;
+        var hidden = pageFullscreen ? 0 : Math.Min(cover, bounds.Height);
+        panel.Visible = Active is { View: not null, Url.Length: > 0 } && bounds is { Width: > 0, Height: > 0 };
+        panel.Bounds = new(bounds.X, bounds.Y + hidden, bounds.Width, bounds.Height - hidden);
+        // Die Seite behält Lage und Größe, nur ihr oberer Streifen wird abgeschnitten. So springt nichts.
+        if (bounds.Width > 0 && Active?.View is { } view) view.Bounds = new(0, -hidden, bounds.Width, bounds.Height);
+        if (panel.Visible) panel.BringToFront();
+        foreach (var t in tabs) if (t.View != null) t.View.Visible = t == Active;
+    }
+
+    public void ArrangeNeu()
     {
         if (disposed) return;
         var bounds = pageFullscreen ? owner.ClientRectangle : area;
@@ -135,9 +150,11 @@ internal sealed class Tabs : IDisposable
             // Ein Klick in die Seite ist gewollt.
             if (tab == Active && tab.Typing) { if (MouseDown()) tab.TypingUntil = 0; else KeepTyping?.Invoke(); }
         };
+        view.VisibleChanged += (_, _) => Trace?.Invoke($"Ansicht {tab.Id[..Math.Min(4, tab.Id.Length)]} sichtbar={view.Visible}");
+        view.SizeChanged += (_, _) => Trace?.Invoke($"Ansicht {tab.Id[..Math.Min(4, tab.Id.Length)]} Größe={view.Size}");
         panel.Controls.Add(view);
         // Schon vor dem Anlegen zeigen, denn WebView2 beginnt sichtbar. So gibt es nichts umzuschalten.
-        if (tab == Active)
+        if (tab == Active && Program.Variante == 2)
         {
             Arrange();
             using var empty = view.CreateGraphics();
