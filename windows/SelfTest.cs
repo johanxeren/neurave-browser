@@ -89,6 +89,8 @@ internal static class SelfTest
         return failed;
     }
 
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, nint extra);
     [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateDC(string? driver, string device, string? port, IntPtr mode);
     [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr device);
     [DllImport("gdi32.dll")] static extern int GetDeviceCaps(IntPtr device, int index);
@@ -227,6 +229,29 @@ internal static class SelfTest
             tabs.Close(tabs.Active!);
         }
         await check($"Fenster bleibt beim Öffnen von Tabs ruhig: {busy:0} ms Rechenzeit je Sekunde", () => Is(busy < 150));
+
+        // Mit echter Maus, daher nur auf einem Testrechner. Auf einem PC nähme der Test jemandem den Zeiger weg.
+        if (Environment.GetEnvironmentVariable("CI") == "true")
+        {
+            var place = form.Location;
+            Point Grip() => form.PointToScreen(new(form.ClientSize.Width * 2 / 3, form.LogicalToDeviceUnits(20)));
+            async Task Mouse(params (int x, int y, uint button)[] steps)
+            {
+                form.Activate();
+                var grip = Grip();
+                // Eigener Thread: Solange Windows das Fenster zieht, gehört der Hauptthread der Maus.
+                await Task.Run(() => { foreach (var (x, y, button) in steps) { SetCursorPos(grip.X + x, grip.Y + y); if (button != 0) mouse_event(button, 0, 0, 0, 0); Thread.Sleep(20); } });
+                await Task.Delay(400);
+            }
+            const uint down = 2, up = 4;
+            await Mouse([(0, 0, down), .. Enumerable.Range(1, 40).Select(n => (n * 4, n * 2, 0u)), (160, 80, up)]);
+            await check($"Ziehen an der Tableiste verschiebt das Fenster ({form.Left - place.X}, {form.Top - place.Y})", () => Is(form.Left - place.X is > 100 and < 170 && form.Top - place.Y is > 50 and < 90));
+            await Mouse((0, 0, down), (0, 0, up), (0, 0, down), (0, 0, up));
+            await check("Doppelklick auf die Tableiste maximiert", () => Is(form.WindowState == FormWindowState.Maximized));
+            await Mouse([(0, 0, down), .. Enumerable.Range(1, 40).Select(n => (0, n * 4, 0u)), (0, 160, up)]);
+            await check("Herunterziehen löst das maximierte Fenster", () => Is(form.WindowState == FormWindowState.Normal));
+            form.Location = place;
+        }
 
         var count = tabs.All.Count;
         await Js($"window.open('{other}leer')");

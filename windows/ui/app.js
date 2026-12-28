@@ -164,6 +164,16 @@ $('newtab').append(icon('plus')); $('newtab').onclick = () => send('new');
 for (const [id, name] of [['minimize', 'minimize'], ['quit', 'close']]) $(id).append(icon(name));
 $('minimize').onclick = () => send('window', { action: 'minimize' }); $('maximize').onclick = () => send('window', { action: 'maximize' }); $('quit').onclick = () => send('window', { action: 'close' });
 
+// Die freie Fläche neben den Tabs bewegt das Fenster. Bewusst ohne app-region: Dafür legt WebView2 über jede freie Stelle ein eigenes Fenster
+// und setzt sie alle bei jedem Bild neu. Auf schnellen Monitoren kam das Programm damit nicht mehr nach und blieb stehen.
+let pulled = null;
+const free = e => !e.target.closest('button, .tab');
+$('strip').addEventListener('pointerdown', e => { pulled = e.button === 0 && free(e) ? e : null; if (pulled) $('strip').setPointerCapture(e.pointerId); });
+$('strip').addEventListener('pointermove', e => { if (pulled && Math.hypot(e.screenX - pulled.screenX, e.screenY - pulled.screenY) >= 4) { pulled = null; send('window', { action: 'move' }); } });
+for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) $('strip').addEventListener(end, () => { pulled = null; });
+$('strip').addEventListener('dblclick', e => { if (free(e)) send('window', { action: 'maximize' }); });
+$('strip').addEventListener('contextmenu', e => { if (free(e)) send('window', { action: 'menu' }); });
+
 // ---------- Werkzeugleiste ----------
 const protectedNow = () => settings.adblock && state.ads && settings.engine === 'ready';
 let counted = 0, shownTab = null, progress = null;

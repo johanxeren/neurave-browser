@@ -2,8 +2,7 @@ html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; overflow: hidden; background: var(--strip); color: var(--text); font: var(--t-body)/20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
 
 /* Tabs und Fensterknöpfe in einer Zeile. Die freie Fläche verschiebt das Fenster. */
-#strip { display: flex; align-items: stretch; height: 40px; flex: none; padding-left: var(--s-8); app-region: drag; }
-#strip button, .tab { app-region: no-drag; }
+#strip { display: flex; align-items: stretch; height: 40px; flex: none; padding-left: var(--s-8); }
 #tabs { display: flex; position: relative; min-width: 0; padding: var(--s-4) 1px; }
 #tabs.full { overflow: hidden; }
 #glider { position: absolute; left: 0; top: var(--s-4); bottom: var(--s-4); width: 0; border-radius: var(--r-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line); will-change: transform; }

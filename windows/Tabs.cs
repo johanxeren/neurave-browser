@@ -93,17 +93,12 @@ internal sealed class Tabs : IDisposable
         if (disposed) return;
         var bounds = pageFullscreen ? owner.ClientRectangle : area;
         var hidden = pageFullscreen ? 0 : Math.Min(cover, bounds.Height);
-        var view = bounds is { Width: > 0, Height: > 0 } && Active is { Url.Length: > 0 } ? Active.View : null;
-        // Jede Seite darf hier höchstens einmal umschalten: erst die anderen verbergen, dann diese an ihren Platz, dann den Rahmen zeigen.
-        // Blendet eine Seite kurz hintereinander ein und aus, spielen WebView2 und sein Browserprozess sich beide Zustände endlos zu, und das Fenster steht.
-        foreach (var t in tabs) if (t.View is { } other && other != view) other.Visible = false;
-        if (view == null) { panel.Visible = false; return; }
+        panel.Visible = Active is { View: not null, Url.Length: > 0 } && bounds is { Width: > 0, Height: > 0 };
         panel.Bounds = new(bounds.X, bounds.Y + hidden, bounds.Width, bounds.Height - hidden);
         // Die Seite behält Lage und Größe, nur ihr oberer Streifen wird abgeschnitten. So springt nichts.
-        view.Bounds = new(0, -hidden, bounds.Width, bounds.Height);
-        panel.Visible = true;
-        view.Visible = true;
-        if (owner.Controls.GetChildIndex(panel) != 0) panel.BringToFront();
+        if (bounds.Width > 0 && Active?.View is { } view) view.Bounds = new(0, -hidden, bounds.Width, bounds.Height);
+        if (panel.Visible) panel.BringToFront();
+        foreach (var t in tabs) if (t.View != null) t.View.Visible = t == Active;
     }
 
     // ---------- Öffnen, Schließen, Wechseln ----------
@@ -136,13 +131,6 @@ internal sealed class Tabs : IDisposable
             if (tab == Active && tab.Typing) { if (MouseDown()) tab.TypingUntil = 0; else KeepTyping?.Invoke(); }
         };
         panel.Controls.Add(view);
-        // Schon vor dem Anlegen zeigen, denn WebView2 beginnt sichtbar. So gibt es nichts umzuschalten.
-        if (tab == Active)
-        {
-            Arrange();
-            using var empty = view.CreateGraphics();
-            empty.Clear(owner.BackColor); // Bis die Seite da ist, malt WebView2 selbst nichts.
-        }
         CoreWebView2ControllerOptions? options = null;
         if (tab.Private) { options = environment.CreateCoreWebView2ControllerOptions(); options.IsInPrivateModeEnabled = true; }
         await view.EnsureCoreWebView2Async(environment, options);
@@ -171,7 +159,7 @@ internal sealed class Tabs : IDisposable
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern short GetAsyncKeyState(int key);
-    static bool MouseDown() => (GetAsyncKeyState(1) | GetAsyncKeyState(2)) < 0;
+    internal static bool MouseDown() => (GetAsyncKeyState(1) | GetAsyncKeyState(2)) < 0;
 
     /// <summary>Beendet das Vollbild einer Seite. false: Es war keines aktiv.</summary>
     public bool LeaveFullscreen()

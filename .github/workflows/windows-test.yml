@@ -23,6 +23,12 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: dotnet publish windows -c Release -r win-x64 --no-self-contained -o dist/klein -nologo -v q
+      # Nutzer bekommen WebView2-Versionen früher als die Testrechner von GitHub. 159 hatte Fehler, die 158 nicht zeigte.
+      - name: Neueste WebView2-Laufzeit
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/?linkid=2124701' -OutFile "$env:RUNNER_TEMP/webview2.exe"
+          Start-Process "$env:RUNNER_TEMP/webview2.exe" -ArgumentList '/silent', '/install' -Wait
       - run: dotnet tool install --tool-path dist/tools dotnet-stack
       - name: Selbsttest
         shell: pwsh

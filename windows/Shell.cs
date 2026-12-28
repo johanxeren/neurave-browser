@@ -36,7 +36,6 @@ internal sealed class Shell(string icons)
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.AreBrowserAcceleratorKeysEnabled = false;
         core.Settings.IsZoomControlEnabled = false;
-        core.Settings.IsNonClientRegionSupportEnabled = true; // Fenster an der Tableiste ziehen
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.AreHostObjectsAllowed = false;
         core.Settings.IsPasswordAutosaveEnabled = false;

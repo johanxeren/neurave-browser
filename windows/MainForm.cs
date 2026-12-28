@@ -163,6 +163,22 @@ internal sealed partial class MainForm : Form
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsZoomed(nint window);
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ReleaseCapture();
+    [LibraryImport("user32.dll")]
+    private static partial nint SendMessageW(nint window, uint message, nint w, nint l);
+    static nint MousePoint() => Cursor.Position is var p ? p.Y << 16 | p.X & 0xffff : 0;
+
+    /// <summary>Gibt ein in der Tableiste begonnenes Ziehen an Windows weiter, als hinge die Maus an einer Titelleiste. Einrasten und Lösen aus dem Vollbild gehören dazu.</summary>
+    void Drag()
+    {
+        // Ist die Taste schon wieder oben, bliebe das Fenster an der Maus kleben.
+        if (fullscreen || !Tabs.MouseDown()) return;
+        ReleaseCapture();
+        SendMessageW(Handle, 0xA1, 2, MousePoint());
+    }
+
     void FitEdge()
     {
         var edge = fullscreen || WindowState == FormWindowState.Maximized ? 0 : LogicalToDeviceUnits(5);
@@ -292,9 +308,15 @@ internal sealed partial class MainForm : Form
                 tabs.Place(new(Px("x") + shell.View.Left, Px("y") + shell.View.Top, Px("w"), Px("h")), Px("cover"));
                 break;
             case "window":
-                if (Text("action") == "close") BeginInvoke(Close); // nicht im Ereignis der Ansicht, die dabei verschwindet
-                else if (Text("action") == "minimize") WindowState = FormWindowState.Minimized;
-                else WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+                // Schließen, Ziehen und Menü nicht im Ereignis der Ansicht: Sie verschwindet dabei oder wartet auf die Maus.
+                switch (Text("action"))
+                {
+                    case "close": BeginInvoke(Close); break;
+                    case "move": BeginInvoke(Drag); break;
+                    case "menu": BeginInvoke(() => SendMessageW(Handle, 0x313, 0, MousePoint())); break; // Fenstermenü wie auf der Titelleiste
+                    case "minimize": WindowState = FormWindowState.Minimized; break;
+                    default: WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; break;
+                }
                 break;
             case "new": _ = NewTab(); break;
             case "private": _ = NewPrivate(); break;

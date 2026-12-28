@@ -183,3 +183,28 @@ test('DASH mit zwei Sprachen: Ton umschalten, Qualität ändert die Sprache nich
   assert.deepEqual(problems, []);
   await page.close();
 });
+
+test('Freie Fläche neben den Tabs: Ziehen bewegt das Fenster, Doppelklick maximiert, Rechtsklick öffnet das Fenstermenü', async () => {
+  const { page, push, sent, problems } = await open('/index.html');
+  await push(state([tab('a'), tab('b')], 'a'));
+  await page.waitForTimeout(600);
+  const actions = () => sent.filter(m => m.cmd === 'window').map(m => m.action);
+  const drag = async (x, y) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 2, y); await page.mouse.move(x + 60, y + 40, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(100); };
+  await page.mouse.click(800, 20);
+  await page.waitForTimeout(100);
+  assert.deepEqual(actions(), [], 'Ein Klick allein bewegt nichts');
+  await drag(800, 20);
+  assert.deepEqual(actions(), ['move'], 'Ziehen meldet sich genau einmal');
+  await drag(800, 2);
+  assert.deepEqual(actions(), ['move', 'move'], 'Auch der schmale Rand über den Tabs zieht');
+  const { x, y } = await page.evaluate(() => { const r = document.querySelector('.tab').getBoundingClientRect(); return { x: r.left + 60, y: r.top + 16 }; });
+  await drag(x, y);
+  assert.deepEqual(actions(), ['move', 'move'], 'Ein Tab wird sortiert und zieht nicht das Fenster');
+  await page.mouse.dblclick(800, 20);
+  await page.mouse.click(800, 20, { button: 'right' });
+  await page.waitForTimeout(100);
+  assert.deepEqual(actions(), ['move', 'move', 'maximize', 'menu']);
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('*')].filter(n => getComputedStyle(n).getPropertyValue('app-region') === 'drag').length), 0, 'Kein app-region: Das ließ das Programm stehen bleiben');
+  assert.deepEqual(problems, []);
+  await page.close();
+});
