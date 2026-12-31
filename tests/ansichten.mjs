@@ -15,7 +15,7 @@ async function run(name, width, scheme) {
   await page.route(O + '/**', r => { const f = join('windows/ui', new URL(r.request().url()).pathname); return existsSync(f) ? r.fulfill({ body: readFileSync(f), headers: { 'content-type': types[extname(f)] || 'application/octet-stream' } }) : r.fulfill({ status: 404 }); });
   await page.goto(O + '/index.html');
   const push = d => page.evaluate(x => window.__receive(x), d);
-  await push({ type: 'settings', adblock: true, secureDns: true, restoreSession: true, saveHistory: true, search: 'google', startPage: 'google', theme: 'system', engine: 'ready', engineUpdated: 0, version: '1.1.0', checkUpdates: true });
+  await push({ type: 'settings', adblock: true, dns: 'cloudflare', dnsOwn: '', restoreSession: true, saveHistory: true, search: 'google', startPage: 'google', theme: 'system', engine: 'ready', engineUpdated: 0, version: '1.1.0', checkUpdates: true });
   const names = ['Wikipedia', 'Tagesschau', 'YouTube', 'GitHub', 'Netflix', 'Amazon', 'Reddit', 'Spiegel', 'Heise'];
   await push({ type: 'home', bookmarks: names.map(n => item(n, `https://${n.toLowerCase()}.example/`)), frequent: [] });
   await push({ type: 'state', active: 'a', ads: true, dns: 'secure', tabs: [{ id: 'a', url: 'https://filme.example/film', title: 'Naturdokumentation', icon: '', blocked: 14, back: true, zoom: 125 }, { id: 'b', url: 'https://github.com/', title: 'GitHub', icon: '', audible: true }, { id: 'c', url: 'https://x.example/', title: 'Nachrichten', icon: '' }] });

@@ -208,3 +208,51 @@ test('Freie Fläche neben den Tabs: Ziehen bewegt das Fenster, Doppelklick maxim
   assert.deepEqual(problems, []);
   await page.close();
 });
+
+test('DNS-Anbieter: wechseln, eigene Adresse prüfen lassen, Ausfall anzeigen', async () => {
+  const { page, sent, push, problems } = await open('/index.html');
+  const settings = { type: 'settings', adblock: true, dns: 'cloudflare', dnsOwn: '', search: 'google', startPage: 'google', theme: 'system', engine: 'ready', version: '1.0.0' };
+  const asked = name => sent.filter(m => m.cmd === 'setting' && m.name === name).map(m => m.value);
+  const text = () => page.textContent('#panel .setting[data-key=dns] small'), field = '#panel .own input', status = () => page.textContent('#panel .own small');
+  await push(settings); await push(state([tab('a')], 'a'));
+  await page.evaluate(() => togglePanel('settings'));
+  const select = page.locator('#panel .setting[data-key=dns] select');
+  assert.equal(await select.inputValue(), 'cloudflare');
+  assert.equal(await page.locator(field).count(), 0);
+  await select.selectOption('quad9');
+  await wait(() => asked('dns').at(-1) === 'quad9', 'Wechsel zu Quad9');
+  await push({ ...settings, dns: 'quad9' });
+  assert.match(await text(), /gefährliche Seiten/);
+
+  // Ohne Adresse ändert „Eigener Anbieter“ noch nichts am DNS.
+  await select.selectOption('custom');
+  await page.waitForSelector(field);
+  assert.deepEqual(asked('dns'), ['quad9']);
+  await page.fill(field, 'http://falsch.example');
+  await page.click('#panel .own button');
+  await wait(() => asked('dnsOwn').at(-1) === 'http://falsch.example', 'Prüfung');
+  assert.match(await status(), /geprüft/);
+  await push({ type: 'dns.check', error: 'address' });
+  assert.match(await status(), /keine gültige Adresse/);
+  assert.equal(await page.inputValue(field), 'http://falsch.example', 'Eingabe bleibt zum Verbessern stehen');
+  await page.fill(field, 'dns.example'); await page.press(field, 'Enter');
+  await wait(() => asked('dnsOwn').at(-1) === 'dns.example', 'zweite Prüfung');
+  await push({ type: 'dns.check', error: '' });
+  await push({ ...settings, dns: 'custom', dnsOwn: 'https://dns.example/dns-query' });
+  await wait(async () => await page.inputValue(field) === 'https://dns.example/dns-query', 'geprüfte Adresse im Feld');
+  await page.locator(field).scrollIntoViewIfNeeded();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/dns-eigener.png` });
+
+  await push({ ...state([tab('a')], 'a'), dns: 'fallback' });
+  assert.match(await text(), /nicht erreichbar/);
+  await page.evaluate(() => togglePanel('shield'));
+  assert.match(await page.textContent('#panel'), /dns\.example ist nicht erreichbar/);
+  // Zurück zum Standard und wieder zum gemerkten eigenen Anbieter, ohne neu zu tippen.
+  await page.evaluate(() => togglePanel('settings'));
+  await select.selectOption('system'); await push({ ...settings, dns: 'system', dnsOwn: 'https://dns.example/dns-query' });
+  await wait(async () => !await page.locator(field).count(), 'Feld ausgeblendet');
+  await select.selectOption('custom');
+  await wait(() => asked('dns').at(-1) === 'custom', 'gemerkter Anbieter');
+  assert.deepEqual(problems, []);
+  await page.close();
+});

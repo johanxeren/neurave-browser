@@ -432,6 +432,25 @@ function downloadFacts(d) {
   const left = d.left > 0 && d.left < 86400 ? d.left < 60 ? 'noch unter 1 Min.' : `noch ${d.left < 3600 ? Math.round(d.left / 60) + ' Min.' : Math.floor(d.left / 3600) + ' Std. ' + Math.floor(d.left % 3600 / 60) + ' Min.'}` : '';
   return [d.video && !d.total ? `${percent}, ${bytes(d.received)}` : size, d.speed > 0 && (d.speed / 1e6).toFixed(1).replace('.', ',') + ' MB/s', left].filter(Boolean).map(text => text.replaceAll(' ', '\u00a0')).join(' · ');
 }
+/** Dieselben Anbieter stehen mit ihren Adressen in windows/DnsProxy.cs und in DnsProxy.kt. */
+const DNS = {
+  system: ['Standard (dein Netz)', 'DNS deines Internetanbieters oder Routers'], cloudflare: ['Cloudflare (1.1.1.1)', 'Verschlüsselt, schnell, ohne Filter'], google: ['Google (8.8.8.8)', 'Verschlüsselt, ohne Filter'],
+  quad9: ['Quad9 (9.9.9.9)', 'Verschlüsselt, sperrt gefährliche Seiten'], opendns: ['OpenDNS', 'Verschlüsselt, sperrt Betrugsseiten'], dns4eu: ['DNS4EU', 'Verschlüsselt, aus der EU, sperrt gefährliche Seiten'],
+  adguard: ['AdGuard', 'Verschlüsselt, sperrt Werbung und Tracker'], cleanbrowsing: ['CleanBrowsing', 'Verschlüsselt, Familienfilter ohne Inhalte ab 18'], custom: ['Eigener Anbieter', 'Verschlüsselt über deine Adresse']
+};
+const DNS_ERRORS = { checking: 'Wird geprüft …', address: 'Das ist keine gültige Adresse. Sie beginnt mit https://.', silent: 'Dort antwortet kein DNS-Server. Prüfe die Adresse.' };
+let dnsOwn = null; // offenes Feld für den eigenen Anbieter: null, '' oder ein Schlüssel aus DNS_ERRORS
+const dnsName = () => settings.dns === 'custom' ? hostOf(settings.dnsOwn) : DNS[settings.dns]?.[0] || 'der DNS-Anbieter';
+function dnsRows() {
+  const own = dnsOwn !== null || settings.dns === 'custom', chosen = own ? 'custom' : settings.dns in DNS ? settings.dns : 'system';
+  const pick = value => { dnsOwn = value === 'custom' ? '' : null; if (value !== 'custom') send('setting', { name: 'dns', value }); else if (settings.dnsOwn) { dnsOwn = null; send('setting', { name: 'dns', value }); } renderPanel(); };
+  const check = e => { e.preventDefault(); const value = e.target.elements.dns.value.trim(); if (!value || dnsOwn === 'checking') return; dnsOwn = 'checking'; send('setting', { name: 'dnsOwn', value }); renderPanel(); };
+  const hint = state.dns === 'fallback' && dnsOwn === null ? 'Gerade nicht erreichbar, es gilt das DNS deines Netzes.' : own && settings.dns !== 'custom' ? 'Gilt, sobald die Adresse geprüft ist' : DNS[chosen][1];
+  return [el('label', { className: 'setting', 'data-key': 'dns' }, el('span', {}, 'DNS-Anbieter', el('small', {}, hint)), el('select', { onchange: e => pick(e.target.value) }, Object.entries(DNS).map(([value, [text]]) => el('option', { value, selected: value === chosen }, text)))),
+    own && el('form', { className: 'own', 'data-key': 'dns ' + (settings.dnsOwn || ''), onsubmit: check },
+      el('div', {}, el('input', { className: 'field', name: 'dns', type: 'text', inputMode: 'url', autocomplete: 'off', spellcheck: false, placeholder: 'https://dns.example/dns-query', 'aria-label': 'Adresse des DNS-Anbieters', value: settings.dnsOwn || '' }), el('button', { className: 'button', type: 'submit' }, 'Prüfen')),
+      el('small', { role: 'status' }, DNS_ERRORS[dnsOwn] || 'Adresse für DNS über HTTPS, die dein Anbieter nennt'))].filter(Boolean);
+}
 const PANELS = {
   videos() {
     const tab = active(), list = tab ? videosOf(tab.id) : [];
@@ -480,7 +499,7 @@ const PANELS = {
   },
   shield() {
     const tab = active();
-    const dns = { secure: 'Namen werden verschlüsselt über 1.1.1.1 aufgelöst.', fallback: '1.1.1.1 ist nicht erreichbar. Gerade wird das DNS deines Netzes genutzt.', system: 'Es wird das DNS deines Netzes genutzt.' }[state.dns];
+    const dns = { secure: `Adressen werden verschlüsselt über ${dnsName()} gesucht.`, fallback: `${dnsName()} ist nicht erreichbar. Gerade gilt das DNS deines Netzes.`, system: 'Es gilt das DNS deines Netzes.' }[state.dns];
     if (!tab?.url) return [empty('Öffne eine Seite, um ihren Schutz zu sehen.', dns)];
     return [el('div', { className: 'big roll', 'data-roll': '1' }, String(tab.blocked)), el('div', { className: 'empty' }, `blockierte Anfragen auf ${hostOf(tab.url)}`),
       settings.engine === 'failed' && empty('Die Werbefilter konnten nicht geladen werden. Der Schutz ist gerade aus.'),
@@ -500,7 +519,7 @@ const PANELS = {
       flag('restoreSession', 'Tabs beim Start wiederherstellen'),
       group('Schutz und Privatsphäre'),
       flag('adblock', 'Werbung und Tracker blockieren', settings.engine === 'failed' ? 'Filter nicht verfügbar' : settings.engine === 'loading' ? 'Filter werden geladen' : updated),
-      flag('secureDns', 'Verschlüsseltes DNS', 'Über Cloudflare 1.1.1.1'),
+      ...dnsRows(),
       flag('saveHistory', 'Verlauf speichern', 'Nur auf diesem PC'),
       flag('savePasswords', 'Passwörter speichern anbieten'),
       flag('allowLocal', 'Lokale Adressen erlauben', 'Für localhost beim Entwickeln. Dann erreichen auch Webseiten Dienste auf diesem PC.'),
@@ -519,7 +538,7 @@ function renderPanel() {
   $('panel').hidden = false;
   const tab = active();
   // Nur neu aufbauen, wenn sich etwas geändert hat. Sonst springen Fokus und Scrollposition.
-  const key = JSON.stringify({ videos: [tab?.id, tab?.title, tab && videosOf(tab.id), media.get(tab?.id)?.drm, [...wishes]], bookmarks: home, history: historyItems, downloads: [downloads, downloadFolder], settings: [settings, update], shield: [tab?.url, tab?.blocked, tab?.popup, state.ads, state.popups, state.dns, settings.engine] }[panel]) + panel;
+  const key = JSON.stringify({ videos: [tab?.id, tab?.title, tab && videosOf(tab.id), media.get(tab?.id)?.drm, [...wishes]], bookmarks: home, history: historyItems, downloads: [downloads, downloadFolder], settings: [settings, update, state.dns, dnsOwn], shield: [tab?.url, tab?.blocked, tab?.popup, state.ads, state.popups, state.dns, settings.engine] }[panel]) + panel;
   if (key === panelKey) return;
   panelKey = key;
   const same = $('panel').dataset.name === panel;
@@ -569,6 +588,7 @@ const receive = {
   },
   panel(m) { togglePanel(m.name); },
   notice(m) { notice(m.text); },
+  'dns.check'(m) { if (dnsOwn !== 'checking') return; dnsOwn = m.error || null; if (!m.error) notice('Dein DNS-Anbieter ist aktiv.'); renderPanel(); },
   popup(m) {
     if (m.tab !== state.active) return;
     notice(m.redirect ? `Weiterleitung zu ${m.host} blockiert.` : `Popup${m.host ? ' von ' + m.host : ''} blockiert.`, m.canOpen ? [button('Öffnen', 'open', () => { closeOverlay(); send('popup', { tab: m.tab }); })] : [], 6000);

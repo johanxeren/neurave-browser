@@ -41,7 +41,7 @@ internal static class SelfTest
             var form = new MainForm(null, folder);
             log.Watch(form);
             form.Data.Settings.AllowLocal = true;
-            form.Data.Settings.SecureDns = false;
+            form.Data.Settings.Dns = "system"; form.Proxy.Apply();
             form.Data.Settings.StartPage = "own";
             form.Proxy.Map("selbsttest.example");
             form.Proxy.Map("rahmen.test");
@@ -198,6 +198,27 @@ internal static class SelfTest
         }
         async Task<string> Ui(string code) => await form.Ui.View.CoreWebView2.ExecuteScriptAsync(code);
         async Task<string> Js(string code) => tabs.Active?.Core is { } core ? await core.ExecuteScriptAsync(code) : "";
+
+        await check("DNS-Adressen geprüft", () => Is(DnsProxy.Address("dns.example") == "https://dns.example/dns-query" && DnsProxy.Address(" https://dns.example/abc{?dns} ") == "https://dns.example/abc"
+            && DnsProxy.Address("9.9.9.9") == "https://9.9.9.9/dns-query" && DnsProxy.Address("http://dns.example/") == null && DnsProxy.Address("kein dns") == null && DnsProxy.Address("quatsch") == null));
+        // Braucht Internet, daher nur auf dem Testrechner.
+        if (Environment.GetEnvironmentVariable("CI") == "true")
+        {
+            foreach (var (name, provider) in DnsProxy.Providers) await check($"DNS-Anbieter {name} antwortet", async () => await DnsProxy.Works(provider));
+            await check("Falscher DNS-Anbieter wird erkannt", async () => !await DnsProxy.Works(new("https://example.com/dns-query")));
+            foreach (var choice in new[] { "quad9", "custom" })
+            {
+                (form.Data.Settings.Dns, form.Data.Settings.DnsOwn) = (choice, "https://dns.google/dns-query");
+                form.Proxy.Apply();
+                await tabs.Go(tabs.Active, "https://example.com/");
+                await check($"Seite über DNS „{choice}“ geladen", async () => await Js("document.title") == "\"Example Domain\"" && form.Proxy.Mode == "secure");
+                await tabs.Go(tabs.Active, site);
+                await check($"Zurück von „{choice}“", async () => await Js("document.title") == "\"Selbsttest\"");
+            }
+            await Ui("send('setting',{name:'dnsOwn',value:'dns.quad9.net'})");
+            await check("Eigener Anbieter wird geprüft und übernommen", () => Is(form.Data.Settings is { Dns: "custom", DnsOwn: "https://dns.quad9.net/dns-query" } && sent.Any(m => m["type"]?.GetValue<string>() == "dns.check" && m["error"]!.GetValue<string>() == "")));
+            form.Data.Settings.Dns = "system"; form.Proxy.Apply();
+        }
 
         await tabs.Go(tabs.Active, site);
         await check("Seite geladen", async () => await Js("document.title") == "\"Selbsttest\"");

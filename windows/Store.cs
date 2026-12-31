@@ -6,7 +6,11 @@ namespace NeuraveBrowser;
 internal sealed class Settings
 {
     public bool Adblock { get; set; } = true;
-    public bool SecureDns { get; set; } = true;
+    /// <summary>system, ein Name aus DnsProxy.Providers oder custom (DnsOwn).</summary>
+    public string Dns { get; set; } = "cloudflare";
+    public string DnsOwn { get; set; } = "";
+    /// <summary>Nur noch zum Lesen: der Schalter bis Version 1.2.1.</summary>
+    public bool? SecureDns { get; set; }
     public bool AllowLocal { get; set; }
     public bool RestoreSession { get; set; } = true;
     public bool SaveHistory { get; set; } = true;
@@ -75,6 +79,8 @@ internal sealed class Store : IDisposable
         this.folder = folder;
         Directory.CreateDirectory(folder);
         Settings = Load<Settings>("settings") ?? new();
+        if (Settings.SecureDns == false) Settings.Dns = "system";
+        Settings.SecureDns = null;
         Settings.AdsAllowed = new(Settings.AdsAllowed, StringComparer.OrdinalIgnoreCase);
         Settings.PopupsAllowed = new(Settings.PopupsAllowed, StringComparer.OrdinalIgnoreCase);
         Settings.Zoom = new(Settings.Zoom, StringComparer.OrdinalIgnoreCase);

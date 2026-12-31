@@ -219,7 +219,7 @@ test('Oberfläche: Werbeschutz antwortet, Videoliste, Vorschläge, keine Fehler'
     assert.ok((await ask(4, { op: 'cosmetics', url: 'https://news.example/', dom: { classes: ['ad-slot'], ids: [], hrefs: [] } })).styles.includes('.ad-slot'));
 
     const item = (title, url) => ({ title, url, icon: '' });
-    await push({ type: 'settings', adblock: true, secureDns: true, restoreSession: true, saveHistory: true, search: 'google', startPage: 'google', theme: 'system', engine: 'ready', engineUpdated: 0, version: '1.0.0' });
+    await push({ type: 'settings', adblock: true, dns: 'cloudflare', dnsOwn: '', restoreSession: true, saveHistory: true, search: 'google', startPage: 'google', theme: 'system', engine: 'ready', engineUpdated: 0, version: '1.0.0' });
     await push({ type: 'home', bookmarks: [item('Wikipedia', 'https://de.wikipedia.org/'), item('Tagesschau', 'https://www.tagesschau.de/')], frequent: [item('YouTube', 'https://www.youtube.com/'), item('GitHub', 'https://github.com/')] });
     const tab = { id: 'a', url: '', title: '', icon: '', loading: false, blocked: 0 };
     const state = tabs => ({ type: 'state', tabs, active: 'a', dns: 'secure', ads: true, popups: false, bookmarked: false });

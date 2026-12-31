@@ -140,7 +140,11 @@ main { flex: 1; display: flex; min-height: 0; background: var(--surface); positi
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: var(--s-16); min-height: var(--h-row); padding: var(--s-8); }
 .setting small { display: block; color: var(--muted); font-size: var(--t-caption); line-height: 16px; }
-.setting select { width: 160px; height: var(--h-m); padding: 0 var(--s-8); border: 0; border-radius: var(--r-m); background: var(--raised); }
+.setting select { flex: none; width: 160px; height: var(--h-m); padding: 0 var(--s-8); border: 0; border-radius: var(--r-m); background: var(--raised); }
+.own { padding: 0 var(--s-8) var(--s-12); }
+.own div { display: flex; gap: var(--s-8); }
+.own .field { flex: 1; width: auto; min-width: 0; margin: 0; }
+.own small { display: block; margin-top: var(--s-4); color: var(--muted); font-size: var(--t-caption); line-height: 16px; }
 .setting input { appearance: none; width: 40px; height: 20px; border-radius: var(--r-full); background: color-mix(in srgb, var(--muted) 55%, transparent); position: relative; flex: none; margin: 0; transition: background-color .2s; }
 .setting input::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: var(--r-full); background: #fff; left: 4px; top: 4px; transition: transform .5s var(--spring); }
 .setting input:active::after { transform: scaleX(1.2); }

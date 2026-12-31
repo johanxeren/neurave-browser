@@ -416,7 +416,7 @@ internal sealed partial class MainForm : Form
         var s = store.Settings;
         shell.Send(new()
         {
-            ["type"] = "settings", ["adblock"] = s.Adblock, ["secureDns"] = s.SecureDns, ["allowLocal"] = s.AllowLocal, ["restoreSession"] = s.RestoreSession,
+            ["type"] = "settings", ["adblock"] = s.Adblock, ["dns"] = s.Dns, ["dnsOwn"] = s.DnsOwn, ["allowLocal"] = s.AllowLocal, ["restoreSession"] = s.RestoreSession,
             ["saveHistory"] = s.SaveHistory, ["savePasswords"] = s.SavePasswords, ["checkUpdates"] = s.CheckUpdates, ["search"] = s.Search, ["theme"] = s.Theme, ["startPage"] = s.StartPage,
             ["engine"] = shell.EngineStatus, ["engineUpdated"] = shell.EngineUpdated, ["version"] = Application.ProductVersion.Split('+')[0]
         });
@@ -425,7 +425,9 @@ internal sealed partial class MainForm : Form
     void Setting(string name, JsonNode? value)
     {
         var s = store.Settings;
-        if (name is "search" or "theme" or "startPage")
+        if (name == "dnsOwn") { _ = CheckDns(value!.GetValue<string>()); return; }
+        if (name == "dns") { s.Dns = value!.GetValue<string>(); proxy.Apply(); }
+        else if (name is "search" or "theme" or "startPage")
         {
             var text = value!.GetValue<string>();
             if (name == "search") s.Search = text; else if (name == "theme") s.Theme = text; else s.StartPage = text;
@@ -436,7 +438,6 @@ internal sealed partial class MainForm : Form
             switch (name)
             {
                 case "adblock": s.Adblock = on; break;
-                case "secureDns": s.SecureDns = on; proxy.ClearCache(); break;
                 case "allowLocal": s.AllowLocal = on; break;
                 case "restoreSession": s.RestoreSession = on; break;
                 case "saveHistory": s.SaveHistory = on; break;
@@ -449,6 +450,18 @@ internal sealed partial class MainForm : Form
         tabs!.ApplySettings();
         tabs.Changed();
         PushSettings();
+    }
+
+    /// <summary>Übernimmt einen eigenen Anbieter erst, wenn dort wirklich ein DNS-Server antwortet.</summary>
+    async Task CheckDns(string input)
+    {
+        var url = DnsProxy.Address(input);
+        var works = url != null && await DnsProxy.Works(new(url));
+        if (IsDisposed) return;
+        shell.Send(new() { ["type"] = "dns.check", ["error"] = url == null ? "address" : works ? "" : "silent" });
+        if (!works) return;
+        store.Settings.DnsOwn = url!;
+        Setting("dns", "custom");
     }
 
     async Task ClearData()
