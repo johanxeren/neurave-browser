@@ -3,7 +3,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !ifndef VERSION
-  !define VERSION "1.2.1"
+  !define VERSION "1.3.0"
 !endif
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NeuraveBrowser"
 Name "Neurave Browser"
